@@ -80,6 +80,10 @@
 !/festival/intro_html/data/
 !/festival/render_intro_video.py
 !/festival/render_summary.py
+# 2026-12: 발자취 x 라일락 100인 합창 영상 (음량 곡선은 렌더링할 때 생성)
+!/festival/intro_html/journey.html
+!/festival/render_journey.py
+/festival/intro_html/data/journey_env.js
 
 # never: backups, generated game viewers (visitor games)
 *.bak*
