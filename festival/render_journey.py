@@ -9,11 +9,13 @@ Usage:
   python render_journey.py --audio lilac_choir_mix.wav              # full render -> journey_lilac.mp4
   python render_journey.py --audio lilac_choir_mix.wav --preview    # 960x540, 15 fps, quick check
   python render_journey.py --audio x.wav --from 190 --to 230        # render only part of it
+  python render_journey.py --audio x.wav --duck-db -20               # 좌절 구간을 더 작게 (0 = 끔)
 Needs: playwright (chromium), imageio-ffmpeg, soundfile, numpy. Internet for Google Fonts. Port 8794 free.
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -33,14 +35,46 @@ ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--preview", action="store_true", help="960x540, 15fps 빠른 확인용")
 ap.add_argument("--from", dest="t_from", type=float, default=0.0)
 ap.add_argument("--to", dest="t_to", type=float, default=None)
+ap.add_argument("--duck-db", type=float, default=-16.0, help="좌절 구간에서 줄일 음량(dB). 0이면 끔")
 args = ap.parse_args()
 if args.preview:
     args.fps = 15
     if args.out.endswith("journey_lilac.mp4"):
         args.out = args.out.replace(".mp4", "_preview.mp4")
 
-# ---- loudness envelope for the page (window.JOURNEY_ENV) ----
+# ---- cues (same defaults and design lengths as journey.html) ----
+DEFAULT_CUES = {"intro": 0, "verse1": 14, "pre1": 40, "chorus1": 55, "inter1": 80, "verse2": 92, "pre2": 115,
+                "chorus2": 128, "bridge": 155, "quiet": 180, "last": 195, "outro": 230, "end": 252}
+cues = dict(DEFAULT_CUES)
+with open(os.path.join(HERE, "intro_html", "data", "journey_cues.js"), encoding="utf-8") as f:
+    m = re.search(r"\{.*\}", re.sub(r"//.*", "", f.read()), re.S)
+    if m:
+        cues.update(json.loads(m.group(0)))
+
+
+def duck_gain(t):
+    """좌절 구간 볼륨 곡선 (journey.html 의 duckGain 과 같음)."""
+    g = np.ones_like(t)
+    if args.duck_db == 0:
+        return g
+    a, b = cues["verse2"], cues["pre2"]
+    sc = min(1.0, (b - a) / (DEFAULT_CUES["pre2"] - DEFAULT_CUES["verse2"]))
+    h, lo = a + 9 * sc, 10 ** (args.duck_db / 20)
+    x = np.clip((t - a) / 1.5, 0, 1)
+    down = 1 + (lo - 1) * (1 - (1 - x) ** 3)
+    k = np.clip((t - h) / max(0.1, b - h), 0, 1)
+    up = lo * (1 / lo) ** (k * k)
+    g = np.where((t >= a) & (t < a + 1.5), down, g)
+    g = np.where((t >= a + 1.5) & (t < h), lo, g)
+    g = np.where((t >= h) & (t < b), up, g)
+    return g
+
+
+# ---- audio with the ducking applied, then the loudness envelope for the page (window.JOURNEY_ENV) ----
 y, sr = sf.read(args.audio, always_2d=True)
+y = y * duck_gain(np.arange(len(y)) / sr)[:, None]
+ducked = os.path.splitext(args.out)[0] + "_audio.wav"
+sf.write(ducked, y.astype(np.float32), sr)
 mono = y.mean(1)
 dur = len(mono) / sr
 ENV_FPS = 30
@@ -73,7 +107,7 @@ try:
         frames = int(round((t1_ - t0_) * args.fps))
         ff = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
                                "-f", "image2pipe", "-framerate", str(args.fps), "-i", "-",
-                               "-ss", f"{t0_:.3f}", "-i", args.audio, "-t", f"{t1_ - t0_:.3f}",
+                               "-ss", f"{t0_:.3f}", "-i", ducked, "-t", f"{t1_ - t0_:.3f}",
                                "-vf", f"scale={W}:{H}",
                                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18" if not args.preview else "26",
                                "-preset", "slow" if not args.preview else "veryfast",
@@ -92,3 +126,5 @@ try:
     print("done:", args.out, f"{os.path.getsize(args.out) / 1e6:.1f} MB")
 finally:
     srv.terminate()
+    if os.path.exists(ducked):
+        os.remove(ducked)

@@ -27,7 +27,7 @@ canvas{position:absolute;left:0;top:0}
 // 2026-12 오목 AI 발자취 영상 (라일락 100인 합창).
 // 구조: 노래 구간(큐)마다 장면 하나. 큐 시각은 data/journey_cues.js 에서 바꾼다 (?tap=1 로 들으며 기록 가능).
 // 장면 안의 글자 시각은 "장면 시작으로부터 몇 초"이고, 실제 구간이 설계 길이보다 짧으면 비율대로 당겨진다.
-// 사용: journey.html?audio=../lilac_choir_mix.wav  (미리보기, 클릭하면 재생)   ?tap=1 (큐 기록)   ?capture=1 (렌더링용)
+// 사용: journey.html?audio=../lilac_choir_mix.wav  (미리보기, 클릭하면 재생, 좌절 구간 볼륨도 적용)   ?tap=1 (큐 기록)   ?capture=1 (렌더링용)
 const q = new URLSearchParams(location.search);
 const ACC = '#E0893A', LILAC = '#B9A0DC', MUTE = 'color:#aaa', SUB = 'color:#ccc';
 const ORDER = ['intro', 'verse1', 'pre1', 'chorus1', 'inter1', 'verse2', 'pre2', 'chorus2', 'bridge', 'quiet', 'last', 'outro', 'end'];
@@ -319,6 +319,16 @@ function rings(t) {
     fx.save(); fx.strokeStyle = `rgba(185,160,220,${0.6 * (1 - d / 1.4)})`; fx.lineWidth = 6;
     fx.beginPath(); fx.arc(960, 540, 120 + d * 900, 0, 7); fx.stroke(); fx.restore(); });
 }
+// 좌절 구간 볼륨: 2절 시작에서 1.5초 동안 줄이고, 좌절 글자가 끝나면 서서히 올려 "생각을 뒤집었다"(pre2)에서 원래대로.
+// render_journey.py 의 duck_gain() 과 같은 곡선 (바꾸면 둘 다 바꿀 것)
+const DUCK_DB = +(q.get('duck') || -16);
+function duckGain(t) {
+  const a = CUES.verse2, h = at('verse2', 9), b = CUES.pre2, lo = Math.pow(10, DUCK_DB / 20);
+  if (t < a || t >= b) return 1;
+  if (t < a + 1.5) return 1 + (lo - 1) * ease((t - a) / 1.5);
+  if (t < h) return lo;
+  const k = (t - h) / Math.max(0.1, b - h); return lo * Math.pow(1 / lo, k * k);   // 처음엔 천천히, 끝에서 빠르게
+}
 const FLASHES = () => [at('pre2', 0.2), at('chorus1', 0), at('chorus2', 0), at('last', 0), at('last', 13)];
 
 window.seek = function (t) {
@@ -342,7 +352,7 @@ if (!q.get('capture')) {
   const t0 = performance.now() - (+q.get('t') || 0) * 1000;
   const now = () => audio ? audio.currentTime : (performance.now() - t0) / 1000;
   if (audio) { audio.currentTime = +q.get('t') || 0; addEventListener('click', () => audio.paused ? audio.play() : audio.pause()); }
-  (function f() { window.seek(now()); requestAnimationFrame(f); })();
+  (function f() { const t = now(); if (audio) audio.volume = Math.min(1, duckGain(t)); window.seek(t); requestAnimationFrame(f); })();
   if (q.get('tap')) {   // 숫자/영문 키로 지금 시각을 다음 큐로 기록
     const box = document.getElementById('tap'); box.style.display = 'block';
     const rec = Object.assign({}, CUES); let idx = 1;
