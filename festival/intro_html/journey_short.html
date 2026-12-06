@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>오목 AI의 발자취 — 합창</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Pen+Script&display=swap">
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;background:#000;color:#fff;overflow:hidden;transform-origin:0 0}
+/* 가독성: 모든 글자에 짙은 그림자 → 꽃잎·격자 위에서도 또렷하게 */
+.t{position:absolute;left:0;width:1920px;text-align:center;opacity:0;white-space:nowrap;will-change:transform,opacity,filter;
+   text-shadow:0 0 22px rgba(0,0,0,.95),0 2px 6px rgba(0,0,0,.9)}
+.serif{font-family:'Noto Serif KR',serif}
+.sans{font-family:'Noto Sans KR',sans-serif}
+canvas{position:absolute;left:0;top:0}
+#credit{position:absolute;left:0;width:1920px;top:1010px;text-align:center;font:26px 'Noto Sans KR';color:#c8c8c8;opacity:0;
+        text-shadow:0 0 14px #000}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+/* 손글씨 실험 일기: 공책 한 장 */
+.note{position:absolute;width:880px;padding:26px 48px 34px 96px;box-sizing:border-box;opacity:0;
+      font-family:'Nanum Pen Script',cursive;font-size:62px;line-height:70px;color:#1f2d52;
+      background-color:#f6f0e1;
+      background-image:linear-gradient(90deg,transparent 70px,rgba(214,86,86,.55) 70px,rgba(214,86,86,.55) 73px,transparent 73px),
+                       repeating-linear-gradient(180deg,transparent 0,transparent 69px,rgba(72,110,190,.30) 69px,rgba(72,110,190,.30) 70px);
+      background-position:0 0,0 26px;
+      box-shadow:0 18px 50px rgba(0,0,0,.6),0 2px 0 rgba(0,0,0,.15);border-radius:4px;will-change:transform,opacity}
+.note .date{color:#b2392e;font-size:58px}
+.note .ln{white-space:nowrap}
+.note::before{content:'';position:absolute;left:50%;top:-16px;width:150px;height:34px;margin-left:-75px;
+      background:rgba(240,230,190,.75);transform:rotate(-2deg);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+/* 노래 자막: 왼쪽 아래 (data/journey_lyrics.js 가 있을 때만) */
+#lyric{position:absolute;left:72px;bottom:46px;width:1120px;opacity:0;text-shadow:0 0 16px #000,0 2px 5px #000}
+#lyric .de{font:italic 30px/1.35 'Noto Serif KR',serif;color:#d9cdf0}
+#lyric .ko{font:700 38px/1.4 'Noto Sans KR',sans-serif;color:#fff;margin-top:4px}
+#credit.right{left:auto;right:72px;width:auto;text-align:right;top:auto;bottom:118px;font-size:24px}
+#tap{position:fixed;right:10px;top:10px;width:520px;max-height:90vh;overflow:auto;background:rgba(20,20,20,.92);color:#ddd;
+     font:14px/1.5 monospace;padding:12px;border:1px solid #555;white-space:pre;display:none;z-index:9}
+</style>
+<!-- 데이터 파일: 큐 시각(직접 수정), 음량 곡선(render_journey.py가 생성). 없으면 기본값 사용 -->
+<script src="data/journey_short_cues.js"></script>
+<script src="data/journey_env.js"></script>
+<!-- 왼쪽 아래 자막 (choir/chimera_choir.py 가 생성) -->
+<script src="data/journey_short_lyrics.js"></script>
+</head><body><div id="stage">
+<canvas id="bg" width="1920" height="1080"></canvas>
+<canvas id="fx" width="1920" height="1080"></canvas>
+<div id="credit"></div>
+<div id="lyric"><div class="de"></div><div class="ko"></div></div>
+<div id="flash"></div></div>
+<div id="tap"></div>
+<script>
+// 2026-12 오목 AI 발자취 영상 · 1분 버전 (환희의 송가 48인 합창, 1분 110박). 긴 버전은 journey.html.
+// 구조: 노래 프레이즈(약 9초)마다 장면 하나 — 시작 · 성장 · 벽 · 반전과 축제 · 검증 · 합창 → 마무리.
+// 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --short 가 생성). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
+// 사용: journey_short.html?audio=../ode_to_joy_48_chimera_1min.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)
+// 글자 크기 원칙: 제목 60~90px · 본문 40~52px · 보조 설명 34px 이상 · 한 화면에 글 3~4줄 이하
+const q = new URLSearchParams(location.search);
+const ACC = '#F0A050', LILAC = '#C7B2E8', SUB = 'color:#e2e2e2', MUTE = 'color:#c4c4c4';
+const ORDER = ['intro', 'start', 'wall', 'rise', 'verdict', 'choir', 'outro', 'end'];
+const DEFAULT_CUES = { intro: 0, start: 9.1, wall: 17.9, rise: 26.6, verdict: 35.3, choir: 44.0, outro: 50.1, end: 58.3 };
+const DESIGN = {}; ORDER.slice(0, -1).forEach((k, i) => DESIGN[k] = DEFAULT_CUES[ORDER[i + 1]] - DEFAULT_CUES[k]);
+const CUES = Object.assign({}, DEFAULT_CUES, window.JOURNEY_CUES || {});
+if (q.get('dur')) CUES.end = +q.get('dur');
+window.DURATION = CUES.end;
+const ENV = window.JOURNEY_ENV || null;
+// 노래: 베토벤 「환희의 송가」 · 실러 독일어 원가사 · CHIMERA 48인 SATB 합창 (choir/chimera_choir.py)
+// (다른 노래로 바꾸려면 window.JOURNEY_SONG 으로 아래 값을 덮어쓰면 된다)
+const SONG = Object.assign({
+  voices: 48, title: '환희의 송가 48인 합창',
+  parts: [['여성 고음', '#F2A7C3'], ['여성 저음', '#C7B2E8'], ['남성 고음', '#8EC5F0'], ['남성 저음', '#9AD6A8']],   // 돌을 성부별로 칠함
+  choirLine: '48명의 합창단을 만들었다',
+  techLine: '폐 · 성대 · 혀 · 입술을 물리 법칙대로 시뮬레이션해서(CHIMERA) 한 명씩 노래하게',
+  credits: { intro: 'Music: L. v. Beethoven, 교향곡 9번 「환희의 송가」 · Text: F. Schiller, An die Freude',
+             outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 48 voices · 편곡 · 믹스: omok-ai' },
+}, window.JOURNEY_SONG || {});
+document.title = '오목 AI의 발자취 — ' + SONG.title;
+const LYRICS = q.get('lyrics') === '0' ? null : (window.JOURNEY_LYRICS || null);   // ?lyrics=0 으로 끄기 (편집기에서 직접 넣을 때)
+const amp = (t) => { if (!ENV) return 0.5 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.7); const i = Math.floor(t * ENV.fps); return ENV.v[Math.max(0, Math.min(ENV.v.length - 1, i))] || 0; };
+
+const sceneStart = (k) => CUES[k], sceneEnd = (k) => CUES[ORDER[ORDER.indexOf(k) + 1]];
+const sc = (k) => Math.min(1, (sceneEnd(k) - sceneStart(k)) / DESIGN[k]);
+const at = (k, x) => sceneStart(k) + x * sc(k);
+const local = (k, t) => (t - sceneStart(k)) / sc(k);
+const inScene = (k, t) => t >= sceneStart(k) && t < sceneEnd(k);
+
+// [장면, 시작, 끝(null=장면 끝), 글자, top, size, font, style, fx]    fx: rise | drop | zoom | left | blur | type
+const B = 'font-weight:700';
+const S = [
+  ['intro', 0.4, 4.3, '2016. 3. 13.', 360, 46, 'serif', MUTE, 'blur'],
+  ['intro', 0.9, 4.3, '알파고의 착수를 보며 자란 아이가 있었다.', 440, 58, 'serif', '', 'blur'],
+  ['intro', 4.6, null, '10년 뒤, 고등학생이 된 그 아이는', 330, 48, 'serif', SUB, 'rise'],
+  ['intro', 5.3, null, '노트북 한 대로 오목 AI를 만들기 시작했다', 410, 64, 'serif', B, 'zoom'],
+  ['intro', 6.4, null, 'GTX 1050 (4 GB) · 연구비 0원 · 사람의 기보 없이', 540, 40, 'sans', SUB, 'rise'],
+
+  ['start', 0.2, null, '실력이 오르기 시작했다', 100, 60, 'serif', B, 'drop'],
+  ['start', 5.4, null, '첫 졸업 모델 "여명"', 200, 70, 'serif', B + ';color:' + LILAC, 'zoom'],
+  ['start', 6.2, null, '2026. 9. 29. · 시작 45일째', 905, 40, 'sans', 'color:' + ACC, 'rise'],
+
+  ['wall', 0.2, 3.7, '그리고, 벽', 100, 64, 'serif', B, 'drop'],
+  ['wall', 1.4, 3.7, '200 에폭을 넘겨도 3,000~4,000에서 멈췄다', 905, 40, 'sans', '', 'rise'],
+
+  ['rise', 0.2, 3.6, '생각을 뒤집었다', 120, 60, 'serif', B, 'drop'],
+  ['rise', 0.9, 3.6, '판단력을 끈 나를 연습 상대로 → 메기 학습법', 240, 46, 'sans', 'color:' + LILAC, 'rise'],
+  ['rise', 1.7, 3.6, '약 70시간 만에 최고난도 문제 15/18 통과', 330, 50, 'sans', B, 'zoom'],
+  ['rise', 3.9, null, '2026. 10. 28. 학교 축제', 230, 60, 'serif', B, 'zoom'],
+  ['rise', 4.5, null, '관람객 대국 전승', 340, 96, 'serif', B + ';color:' + ACC, 'zoom'],
+
+  ['verdict', 0.2, null, '그런데, 정말 메기 덕분이었을까?', 110, 52, 'serif', B, 'type'],
+  ['verdict', 5.0, null, '현재 테스트한 규모에서는, 효과 없음.', 830, 58, 'serif', B, 'zoom'],
+  ['verdict', 6.1, null, '기대와 다른 결과도, 그대로 적었다.', 920, 38, 'sans', 'color:' + LILAC, 'rise'],
+
+  ['choir', 0.2, null, '그리고, 같은 노트북으로', 110, 50, 'serif', SUB, 'rise'],
+  ['choir', 0.8, null, SONG.choirLine, 190, 76, 'serif', B, 'zoom'],
+  ['choir', 1.6, null, SONG.techLine, 290, 34, 'sans', MUTE, 'rise'],
+
+  ['outro', 0.4, null, '고2의 여름 끝에서 겨울까지, 노트북 한 대의 기록', 300, 46, 'serif', SUB, 'rise'],
+  ['outro', 1.2, null, '머리는 차갑게, 마음은 뜨겁게.', 400, 86, 'serif', B, 'zoom'],
+  ['outro', 2.6, null, 'github.com/baesunghu/omok-ai', 560, 38, 'sans', SUB, 'rise'],
+  ['outro', 3.3, null, '배성훈 · 2026', 640, 42, 'serif', SUB, 'rise'],
+];
+
+// 손글씨 실험 일기: [장면, 시작, 끝(null=장면 끝), 가운데 x, top, 기울기(도), 날짜, [줄...]]
+// README 내용을 바탕으로 쓴 초안. 자기 말투로 고쳐 쓰면 더 좋다.
+const NOTES = [
+  ['wall', 3.9, null, 960, 300, 1.2, '벽 앞에서', ['200 에폭째. 또 3,000 근처.', '포기할까 싶다.']],
+];
+
+// 아래 크레딧 (장면, 시작, 끝)
+const CREDITS = [
+  ['intro', 0.8, 7.4, SONG.credits.intro],
+  ['outro', 4.2, 8.0, SONG.credits.outro],
+];
+
+const st = document.getElementById('stage');
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+// 자막이 있으면 화면 아래쪽 글자를 조금 올려 왼쪽 아래 자막 자리(y 930~)를 비운다
+const LIFT = { 790: 740, 856: 800, 922: 860, 905: 850, 830: 775, 920: 865 };
+const els = S.map(([, , , txt, top, size, font, ex]) => {
+  if (LYRICS && LIFT[top]) top = LIFT[top];
+  const d = document.createElement('div'); d.className = 't ' + font; d.textContent = txt;
+  d.style.cssText = `top:${top}px;font-size:${size}px;${ex || ''}`; st.insertBefore(d, document.getElementById('credit')); return d;
+});
+function drawText(i, t) {
+  const [k, rs, re, txt, , , , , fx] = S[i], e = els[i];
+  const a = at(k, rs), b = re == null ? sceneEnd(k) - 0.35 : at(k, re);
+  if (t < a - 0.01 || t > b + 0.8) { e.style.opacity = 0; return; }
+  const ki = ease((t - a) / 0.9), out = cl((b - t) / 0.7);
+  let tr = '', fl = '';
+  if (fx === 'rise') tr = `translateY(${(1 - ki) * 40}px)`;
+  else if (fx === 'drop') tr = `translateY(${-(1 - ki) * 40}px)`;
+  else if (fx === 'zoom') { tr = `scale(${1 + (1 - ki) * 0.3})`; fl = `blur(${(1 - ki) * 10}px)`; }
+  else if (fx === 'left') tr = `translateX(${-(1 - ki) * 160}px)`;
+  else if (fx === 'blur') fl = `blur(${(1 - ki) * 16}px)`;
+  if (fx === 'type') { const n = Math.floor(cl((t - a) / 1.6) * txt.length); e.textContent = txt.slice(0, n) + (t - a < 1.9 && Math.floor(t * 3) % 2 ? '|' : ''); }
+  tr += ` translateY(${-(1 - out) * 20}px)`;
+  e.style.opacity = (fx === 'type' ? 1 : ki) * out;
+  e.style.transform = tr; e.style.filter = fl + (out < 1 ? ` blur(${(1 - out) * 8}px)` : '');
+}
+
+// 일기 DOM
+const noteEls = NOTES.map(([, , , cx, top, , date, lines]) => {
+  const d = document.createElement('div'); d.className = 'note';
+  d.style.left = (cx - 440) + 'px'; d.style.top = top + 'px';
+  d.innerHTML = `<div class="date"></div>` + lines.map(() => '<div class="ln"></div>').join('');
+  d.querySelector('.date').textContent = date;
+  d.querySelectorAll('.ln').forEach((l, i) => l.textContent = lines[i]);
+  st.insertBefore(d, document.getElementById('credit')); return d;
+});
+function drawNote(i, t) {
+  const [k, rs, re, , , rot, , lines] = NOTES[i], e = noteEls[i];
+  const a = at(k, rs), b = re == null ? sceneEnd(k) - 0.35 : at(k, re);
+  if (t < a || t > b + 0.8) { e.style.opacity = 0; return; }
+  const ki = ease((t - a) / 0.8), out = cl((b - t) / 0.7);
+  e.style.opacity = ki * out;
+  e.style.transform = `translateY(${(1 - ki) * 50 - (1 - out) * 20}px) rotate(${rot + (1 - ki) * 3}deg)`;
+  // 한 줄씩 손으로 쓰듯 왼쪽부터 드러남
+  const parts = [e.querySelector('.date'), ...e.querySelectorAll('.ln')];
+  parts.forEach((p, j) => { const r = cl((t - a - 0.5 - j * 1.1) / (0.35 + 0.035 * (p.textContent.length)));
+    p.style.clipPath = `inset(-10px ${100 - r * 100}% -10px -10px)`; });
+}
+
+function rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+// ---------- 계절: 8.15 여름 → 9.29 초가을 → 10.28 가을 → 11.11 늦가을 → 12 겨울 ----------
+const SEASON_KEYS = ['intro', 'start', 'rise', 'verdict', 'choir'];
+const SEASON_NAMES = ['여름', '초가을', '가을', '늦가을', '겨울'];
+const SEASON_TINT = [[40, 150, 130], [120, 140, 70], [210, 120, 40], [170, 70, 50], [90, 130, 210]];
+function season(t) {   // 0..4 연속값
+  if (t < CUES[SEASON_KEYS[0]]) return 0;
+  for (let i = SEASON_KEYS.length - 1; i >= 0; i--) if (t >= CUES[SEASON_KEYS[i]]) {
+    if (i === SEASON_KEYS.length - 1) return i;
+    const a = CUES[SEASON_KEYS[i]], b = CUES[SEASON_KEYS[i + 1]];
+    return i + cl((t - (b - 2.5)) / 2.5);   // 다음 계절 2.5초 전부터 서서히 바뀜
+  }
+  return 0;
+}
+function tintAt(s) { const i = Math.min(3, Math.floor(s)), f = s - i, A = SEASON_TINT[i], Bc = SEASON_TINT[Math.min(4, i + 1)];
+  return A.map((v, j) => Math.round(v + (Bc[j] - v) * f)); }
+
+// ---------- 배경: 격자 + 계절 빛 + 꽃잎 / 낙엽 / 눈 + 가운데 어둡게(가독성) ----------
+const bg = document.getElementById('bg').getContext('2d');
+const CHORUS = ['rise', 'choir', 'outro'];
+function drawBg(t) {
+  bg.clearRect(0, 0, 1920, 1080);
+  const dark = inScene('wall', t) && local('wall', t) > 3.6;
+  const s = season(t), [r, g, b] = tintAt(s);
+  // 계절 빛: 아래에서 은은하게
+  const gr = bg.createRadialGradient(960, 1250, 100, 960, 1250, 1300);
+  gr.addColorStop(0, `rgba(${r},${g},${b},${dark ? 0.10 : 0.22})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  bg.fillStyle = gr; bg.fillRect(0, 0, 1920, 1080);
+  const a = dark ? 0.03 : 0.05 + 0.03 * amp(t), z = 1 + (t % 30) / 300, G = 96 * z;
+  bg.save(); bg.translate(960, 540); bg.rotate(-0.06 + t * 0.0006); bg.strokeStyle = `rgba(255,255,255,${a})`; bg.lineWidth = 1;
+  for (let i = -12; i <= 12; i++) { bg.beginPath(); bg.moveTo(i * G, -1200); bg.lineTo(i * G, 1200); bg.stroke(); bg.beginPath(); bg.moveTo(-1200, i * G); bg.lineTo(1200, i * G); bg.stroke(); }
+  bg.restore();
+  const chorus = CHORUS.some((k) => inScene(k, t)) ? 1 : 0;
+  const n = dark ? 8 : 20 + 34 * chorus;
+  for (let i = 0; i < n; i++) {
+    // 입자마다 정해진 문턱값으로 꽃잎 → 낙엽 → 눈 으로 차례로 바뀜
+    const th = rnd(i + 77), kind = s < 1 + th ? 0 : (s < 3 + th * 0.8 ? 1 : 2);
+    const sp = (kind === 2 ? 30 : 45) + rnd(i) * 60, x0 = rnd(i + 99) * 2100 - 90, ph = rnd(i + 7) * 1400;
+    const y = ((t * sp + ph) % 1300) - 110, x = x0 + Math.sin(t * 0.6 + i) * (kind === 2 ? 25 : 60) + y * (kind === 2 ? 0.03 : 0.12);
+    const rr = 5 + rnd(i + 3) * 9, rot = t * (0.5 + rnd(i + 5)) + i;
+    bg.save(); bg.translate(x, y); bg.rotate(rot); bg.globalAlpha = (0.14 + 0.28 * rnd(i + 11)) * (dark ? 0.5 : 1);
+    if (kind === 0) { bg.fillStyle = i % 3 ? LILAC : '#EDE4F8';
+      for (let p = 0; p < 4; p++) { bg.beginPath(); bg.ellipse(0, -rr * 0.55, rr * 0.38, rr * 0.6, 0, 0, 7); bg.fill(); bg.rotate(Math.PI / 2); } }
+    else if (kind === 1) { bg.fillStyle = ['#E0893A', '#C9562E', '#D9A441'][i % 3];
+      bg.beginPath(); bg.ellipse(0, 0, rr * 0.45, rr * 1.1, 0, 0, 7); bg.fill();
+      bg.strokeStyle = 'rgba(80,40,10,.6)'; bg.lineWidth = 1; bg.beginPath(); bg.moveTo(0, -rr); bg.lineTo(0, rr); bg.stroke(); }
+    else { bg.fillStyle = '#F4F8FF'; bg.beginPath(); bg.arc(0, 0, rr * 0.35, 0, 7); bg.fill(); }
+    bg.restore();
+  }
+  // 가독성: 글자가 놓이는 가운데를 어둡게
+  const v = bg.createRadialGradient(960, 520, 120, 960, 520, 1000);
+  v.addColorStop(0, 'rgba(0,0,0,0.55)'); v.addColorStop(0.6, 'rgba(0,0,0,0.3)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  bg.fillStyle = v; bg.fillRect(0, 0, 1920, 1080);
+}
+
+// ---------- 전경 그래픽 ----------
+const fx = document.getElementById('fx').getContext('2d');
+const vis = (k, t, x0, x1) => { if (!inScene(k, t) && !(t >= sceneEnd(k) && t < sceneEnd(k) + 0.7)) return 0;
+  const lt = local(k, t); return Math.min(ease((lt - x0) / 0.8), cl((sceneEnd(k) - t) / 0.7), x1 == null ? 1 : cl((x1 - lt) / 0.7)); };
+const font = (px, w) => `${w || 400} ${px}px 'Noto Sans KR'`;
+
+const BOARD = [[5,5,1],[5,6,2],[4,5,1],[6,5,2],[6,6,1],[4,4,2],[6,4,1],[3,5,2]];
+function drawBoardBase(X0, Y0, C, N) {
+  fx.fillStyle = '#c99a55'; fx.fillRect(X0 - 30, Y0 - 30, (N - 1) * C + 60, (N - 1) * C + 60);
+  fx.strokeStyle = '#3a2a14'; fx.lineWidth = 1.5;
+  for (let i = 0; i < N; i++) { fx.beginPath(); fx.moveTo(X0, Y0 + i * C); fx.lineTo(X0 + (N - 1) * C, Y0 + i * C); fx.stroke(); fx.beginPath(); fx.moveTo(X0 + i * C, Y0); fx.lineTo(X0 + i * C, Y0 + (N - 1) * C); fx.stroke(); }
+}
+function stone(x, y, r, p) { fx.beginPath(); fx.arc(x, y, r, 0, 7); fx.fillStyle = p === 1 ? '#111' : '#f4f4f4'; fx.fill(); fx.strokeStyle = '#000'; fx.lineWidth = 1; fx.stroke(); }
+
+const PTS = [[0, 0], [10, 80], [20, 260], [30, 959], [40, 2100], [50, 3454], [58, 4432], [70, 3600], [85, 4100], [100, 3900]];
+function chartScene(t) {   // start: 올라가는 실력 곡선 → wall: 이어서 평평해짐
+  let k, flat = 0, v = 0;
+  if (inScene('start', t)) { const lt = local('start', t); k = cl((lt - 0.6) / 5.0) * 0.5; v = ease((lt - 0.2) / 0.8); }
+  else if (inScene('wall', t)) { const lt = local('wall', t); k = 0.5 + cl(lt / 1.4) * 0.5; flat = cl((lt - 1.3) / 0.7); v = cl((3.7 - lt) / 0.6); }
+  if (!(v > 0)) return;
+  const OX = 360, OY = 290, W = 1200, H = 560;
+  const X = (d) => OX + 100 + d / 100 * (W - 120), Y = (val) => OY + H - 50 - val / 4800 * (H - 90);
+  fx.save(); fx.globalAlpha = v;
+  fx.strokeStyle = '#777'; fx.lineWidth = 2; fx.beginPath(); fx.moveTo(X(0), Y(4800)); fx.lineTo(X(0), Y(0)); fx.lineTo(X(100), Y(0)); fx.stroke();
+  fx.font = font(30); fx.fillStyle = '#bbb'; fx.textAlign = 'right';
+  [0, 1000, 2000, 3000, 4000].forEach(val => fx.fillText(val.toLocaleString('en-US'), X(0) - 16, Y(val) + 10));
+  fx.fillText('공부한 시간 →', X(100), Y(0) + 46);
+  const end = k * 100; let px = X(0), py = Y(0);
+  fx.strokeStyle = '#fff'; fx.lineWidth = 6; fx.shadowColor = 'rgba(199,178,232,0.9)'; fx.shadowBlur = 18; fx.beginPath();
+  for (let i = 0; i < PTS.length; i++) {
+    const [d, val] = PTS[i];
+    if (d > end) { const [d0, v0] = PTS[i - 1]; const f = (end - d0) / (d - d0); px = X(end); py = Y(v0 + (val - v0) * f); fx.lineTo(px, py); break; }
+    px = X(d); py = Y(val); i ? fx.lineTo(px, py) : fx.moveTo(px, py);
+  }
+  fx.stroke(); fx.shadowBlur = 0;
+  fx.beginPath(); fx.arc(px, py, 10 + 4 * amp(t), 0, 7); fx.fillStyle = '#fff'; fx.fill();
+  if (end >= 30) { fx.fillStyle = LILAC; fx.beginPath(); fx.arc(X(30), Y(959), 13, 0, 7); fx.fill(); fx.textAlign = 'left'; fx.font = font(36, 700); fx.fillText('여명 959', X(30) + 24, Y(959) + 44); }
+  if (flat > 0) { fx.globalAlpha = v * flat; fx.fillStyle = 'rgba(240,160,80,0.2)'; fx.fillRect(X(55), Y(4700), X(100) - X(55), Y(3000) - Y(4700));
+    fx.setLineDash([12, 10]); fx.strokeStyle = ACC; fx.lineWidth = 3; fx.strokeRect(X(55), Y(4700), X(100) - X(55), Y(3000) - Y(4700)); fx.setLineDash([]);
+    fx.fillStyle = ACC; fx.font = font(44, 700); fx.textAlign = 'center'; fx.fillText('벽', (X(55) + X(100)) / 2, Y(4700) - 18); }
+  fx.restore();
+}
+
+function festivalStones(t) {
+  const v = vis('rise', t, 3.9); if (v <= 0) return; const lt = local('rise', t);
+  fx.save(); fx.globalAlpha = v;
+  const n = Math.min(12, Math.max(0, Math.floor((lt - 5.0) * 4)));
+  for (let i = 0; i < n; i++) { const x = 960 + (i - (n - 1) / 2) * 100, y = 600 + Math.sin(i * 1.3) * 16;
+    stone(x, y, 38, i % 2 ? 2 : 1); fx.fillStyle = i % 2 ? '#111' : '#eee'; fx.font = font(30, 700); fx.textAlign = 'center'; fx.fillText('승', x, y + 11); }
+  fx.restore();
+}
+
+function verdictBars(t) {
+  const v = vis('verdict', t, 1.6); if (v <= 0) return; const lt = local('verdict', t);
+  const D = [['시드 1', 58.8, '200판'], ['시드 2', 43.0, '150판'], ['시드 3', 44.5, '200판'], ['합계', 49.3, '550판']];
+  const X0 = 600, W = 760, Y0 = 260, R = 120, x = (p) => X0 + (p - 30) / 40 * W;
+  fx.save(); fx.globalAlpha = v;
+  fx.strokeStyle = '#888'; fx.setLineDash([8, 8]); fx.lineWidth = 2; fx.beginPath(); fx.moveTo(x(50), Y0 - 20); fx.lineTo(x(50), Y0 + R * 4 - 40); fx.stroke(); fx.setLineDash([]);
+  fx.fillStyle = '#ccc'; fx.textAlign = 'center'; fx.font = font(30); fx.fillText('50% = 차이 없음', x(50), Y0 - 34);
+  D.forEach(([name, p, g], i) => {
+    const k = ease((lt - 1.8 - i * 0.6) / 0.8); if (k <= 0) return;
+    const y = Y0 + i * R, total = i === 3;
+    fx.fillStyle = total ? LILAC : 'rgba(255,255,255,0.6)';
+    const w = (x(p) - x(30)) * k; fx.fillRect(x(30), y, w, 60);
+    if (total && k > 0.9) { fx.strokeStyle = '#fff'; fx.lineWidth = 3; fx.beginPath(); fx.moveTo(x(46), y + 30); fx.lineTo(x(53), y + 30);
+      fx.moveTo(x(46), y + 12); fx.lineTo(x(46), y + 48); fx.moveTo(x(53), y + 12); fx.lineTo(x(53), y + 48); fx.stroke(); }
+    fx.textAlign = 'right'; fx.fillStyle = total ? '#fff' : '#ddd'; fx.font = font(36, total ? 700 : 400); fx.fillText(name, x(30) - 24, y + 44);
+    fx.textAlign = 'left'; fx.fillText(`${(p * k).toFixed(1)}%  ·  ${g}`, Math.max(x(30) + w, total ? x(53) : 0) + 22, y + 44);
+  });
+  fx.restore();
+}
+
+const SEATS = (() => { const all = []; for (let r = 0; r < 11; r++) for (let c = 0; c < 11; c++) all.push([r, c]);
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rnd(i + 500) * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } return all.slice(0, SONG.voices); })();
+const hexA = (h, a) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`;
+function choir(t) {
+  const v = vis('choir', t, 0.2); if (v <= 0) return; const lt = local('choir', t);
+  const C = LYRICS ? 46 : 52, N = 11, X0 = 960 - 5 * C, Y0 = LYRICS ? 392 : 360, V = SONG.voices;
+  const a = amp(t);
+  fx.save(); fx.globalAlpha = v;
+  drawBoardBase(X0, Y0, C, N);
+  const shown = Math.min(V, Math.floor(cl((lt - 0.4) / 3) * V));
+  for (let i = 0; i < shown; i++) {
+    const [r, c] = SEATS[i], born = 0.4 + i * 3 / V, pop = ease((lt - born) / 0.4);
+    const breath = 1 + 0.12 * a * Math.sin(t * 6 + i * 0.7) + 0.1 * a;
+    const x = X0 + c * C, y = Y0 + r * C;
+    fx.beginPath(); fx.arc(x, y, (C / 2) * breath * pop + 10 * a, 0, 7);
+    const pc = SONG.parts ? SONG.parts[i % SONG.parts.length][1] : null;
+    fx.fillStyle = pc ? hexA(pc, 0.4 * a) : `rgba(199,178,232,${0.35 * a})`; fx.fill();
+    if (pc) { fx.beginPath(); fx.arc(x, y, (C * 0.42) * breath * pop, 0, 7); fx.fillStyle = pc; fx.fill();
+      fx.strokeStyle = 'rgba(0,0,0,0.35)'; fx.lineWidth = 2; fx.stroke(); }
+    else stone(x, y, 22 * breath * pop, i % 2 ? 2 : 1);
+  }
+  fx.textAlign = 'left'; fx.fillStyle = LILAC; fx.font = font(48, 700);
+  fx.fillText(`${shown} / ${V}`, X0 + 10 * C + 70, Y0 + 5 * C + 16);
+  if (SONG.parts) { fx.font = font(32, 700);           // 성부 범례 (왼쪽)
+    SONG.parts.forEach(([nm, col], j) => { const yy = Y0 + 3 * C + j * 62, xx = X0 - 300;
+      fx.globalAlpha = v * ease((lt - 0.8 - j * 0.25) / 0.5); fx.fillStyle = col; fx.beginPath(); fx.arc(xx, yy - 11, 17, 0, 7); fx.fill();
+      fx.fillStyle = '#eee'; fx.fillText(`${nm} ${V / SONG.parts.length}`, xx + 32, yy); }); }
+  fx.restore();
+}
+
+// 아래쪽 발자취 타임라인 + 계절
+const MILESTONES = [['8.15', '시작', 'intro'], ['9.29', '여명', 'start'], ['10.28', '축제', 'rise'], ['11.11', '검증', 'verdict'], ['12', '합창', 'choir']];
+function timeline(t) {
+  if (t < CUES.start || t > CUES.outro + 0.7) return;
+  const v = Math.min(cl((t - CUES.start) / 1), cl((CUES.outro + 0.7 - t) / 0.7));
+  const CMP = !!LYRICS, X0 = CMP ? 1290 : 300, X1 = CMP ? 1840 : 1620, Y = CMP ? 1012 : 1030, x = (i) => X0 + i * (X1 - X0) / (MILESTONES.length - 1);
+  let prog = 0; MILESTONES.forEach(([, , k], i) => { if (t >= CUES[k]) prog = i + cl((t - CUES[k]) / Math.max(1, (CUES[(MILESTONES[i + 1] || [0, 0, 'outro'])[2]] - CUES[k]))); });
+  prog = Math.min(prog, MILESTONES.length - 1);
+  const [r, g, b] = tintAt(season(t)), stc = `rgb(${Math.min(255, r + 70)},${Math.min(255, g + 70)},${Math.min(255, b + 70)})`;
+  fx.save(); fx.globalAlpha = v * 0.9;
+  fx.strokeStyle = '#3a3a3a'; fx.lineWidth = 4; fx.beginPath(); fx.moveTo(X0, Y); fx.lineTo(X1, Y); fx.stroke();
+  fx.strokeStyle = LILAC; fx.beginPath(); fx.moveTo(X0, Y); fx.lineTo(X0 + prog * (X1 - X0) / (MILESTONES.length - 1), Y); fx.stroke();
+  fx.textAlign = 'center';
+  MILESTONES.forEach(([d, name], i) => { const on = prog >= i - 0.001;
+    fx.fillStyle = on ? LILAC : '#555'; fx.beginPath(); fx.arc(x(i), Y, on ? 9 : 7, 0, 7); fx.fill();
+    fx.font = font(CMP ? 22 : 26, on ? 700 : 400); fx.fillStyle = on ? '#eee' : '#777';
+    if (CMP) { fx.fillText(d, x(i), Y - 44); fx.fillText(name, x(i), Y - 18); } else fx.fillText(`${d} ${name}`, x(i), Y - 20);
+    fx.font = font(22); fx.fillStyle = on ? stc : '#555'; fx.fillText(SEASON_NAMES[i], x(i), Y + 36); });
+  fx.restore();
+}
+
+function rings(t) {
+  [at('rise', 0.2), at('rise', 4.5), at('verdict', 5.0), at('choir', 0.8), at('outro', 1.2)].forEach((a) => {
+    const d = t - a; if (d < 0 || d > 1.4) return;
+    fx.save(); fx.strokeStyle = `rgba(199,178,232,${0.6 * (1 - d / 1.4)})`; fx.lineWidth = 6;
+    fx.beginPath(); fx.arc(960, 540, 120 + d * 900, 0, 7); fx.stroke(); fx.restore(); });
+}
+// 1분 버전은 좌절 구간을 편곡(여리게)으로 표현하므로 따로 볼륨을 줄이지 않는다
+function duckGain(t) { return 1; }
+const FLASHES = () => [at('start', 0), at('rise', 0), at('choir', 0)];
+
+window.seek = function (t) {
+  drawBg(t);
+  fx.clearRect(0, 0, 1920, 1080);
+  chartScene(t); festivalStones(t); verdictBars(t); choir(t); timeline(t); rings(t);
+  S.forEach((_, i) => drawText(i, t));
+  NOTES.forEach((_, i) => drawNote(i, t));
+  const f = FLASHES().find((a) => t >= a && t < a + 0.6);
+  document.getElementById('flash').style.opacity = f !== undefined ? 0.45 * (1 - (t - f) / 0.6) : 0;
+  const cr = CREDITS.find(([k, a, b]) => t >= at(k, a) - 1 && t < at(k, b) + 1), ce = document.getElementById('credit');
+  if (cr) { ce.textContent = cr[3]; ce.style.opacity = Math.min(cl((t - at(cr[0], cr[1])) / 1), cl((at(cr[0], cr[2]) - t) / 1)); } else ce.style.opacity = 0;
+  drawLyric(t);
+  st.style.opacity = Math.min(cl(t / 0.8 + 0.2), cl((CUES.end - t) / 1.5));
+};
+// 왼쪽 아래 자막: 프레이즈 시작 0.3초 전에 들어와 끝나고 0.2초 뒤 사라짐 (0.35초 페이드)
+let lyricIdx = -1;
+function drawLyric(t) {
+  const box = document.getElementById('lyric'); if (!LYRICS) { box.style.opacity = 0; return; }
+  const i = LYRICS.findIndex((l) => t >= l.t0 && t < l.t1 + 0.35);
+  if (i < 0) { box.style.opacity = 0; return; }
+  const l = LYRICS[i];
+  if (i !== lyricIdx) { box.children[0].textContent = l.de; box.children[1].textContent = l.ko; lyricIdx = i; }
+  box.style.opacity = Math.min(cl((t - l.t0) / 0.35), cl((l.t1 + 0.35 - t) / 0.35));
+}
+if (LYRICS) document.getElementById('credit').className = 'right';
+
+// ---------- 미리보기 / 큐 기록 ----------
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); st.style.transform = `scale(${s})`; }
+document.fonts.ready.then(() => { window.seek(0); window.READY = true; });
+if (!q.get('capture')) {
+  fit(); addEventListener('resize', fit);
+  const audio = q.get('audio') ? new Audio(q.get('audio')) : null;
+  const t0 = performance.now() - (+q.get('t') || 0) * 1000;
+  const now = () => audio ? audio.currentTime : (performance.now() - t0) / 1000;
+  if (audio) { audio.currentTime = +q.get('t') || 0; addEventListener('click', () => audio.paused ? audio.play() : audio.pause()); }
+  (function f() { const t = now(); if (audio) audio.volume = Math.min(1, duckGain(t)); window.seek(t); requestAnimationFrame(f); })();
+  if (q.get('tap')) {
+    const box = document.getElementById('tap'); box.style.display = 'block';
+    const rec = Object.assign({}, CUES); let idx = 1;
+    const show = () => { box.textContent = '클릭 = 재생/정지 · 스페이스 = 지금 시각을 [' + (ORDER[idx] || '끝') + '] 큐로 기록 · ←/→ 5초 이동\n'
+      + '다 되면 아래를 data/journey_cues.js 에 붙여 넣기\n\nwindow.JOURNEY_CUES = ' + JSON.stringify(rec, null, 1) + ';'; };
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && idx < ORDER.length) { rec[ORDER[idx]] = Math.round(now() * 10) / 10; idx++; show(); e.preventDefault(); }
+      if (audio && e.code === 'ArrowRight') audio.currentTime += 5;
+      if (audio && e.code === 'ArrowLeft') audio.currentTime = Math.max(0, audio.currentTime - 5);
+    });
+    show();
+  }
+}
+</script></body></html>

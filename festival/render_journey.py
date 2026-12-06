@@ -10,6 +10,7 @@ Usage:
   python render_journey.py --audio ode_to_joy_48_chimera_full.wav --preview       # 960x540, 15 fps, quick check
   python render_journey.py --audio x.wav --from 190 --to 230        # render only part of it
   python render_journey.py --audio x.wav --duck-db -20               # 좌절 구간을 더 작게 (0 = 끔)
+  python render_journey.py --short --audio ode_to_joy_48_chimera_1min.wav   # 1분 버전 (journey_short.html) -> journey_short.mp4
 Needs: playwright (chromium), imageio-ffmpeg, soundfile, numpy. Internet for Google Fonts. Port 8794 free.
 """
 import argparse
@@ -35,18 +36,24 @@ ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--preview", action="store_true", help="960x540, 15fps 빠른 확인용")
 ap.add_argument("--from", dest="t_from", type=float, default=0.0)
 ap.add_argument("--to", dest="t_to", type=float, default=None)
-ap.add_argument("--duck-db", type=float, default=-10.0, help="좌절 구간에서 줄일 음량(dB). 0이면 끔")
+ap.add_argument("--duck-db", type=float, default=-10.0, help="좌절 구간에서 줄일 음량(dB). 0이면 끔 (--short 는 항상 끔)")
+ap.add_argument("--short", action="store_true", help="1분 버전: journey_short.html + data/journey_short_cues.js")
 args = ap.parse_args()
+PAGE, CUES_FILE = ("journey_short.html", "journey_short_cues.js") if args.short else ("journey.html", "journey_cues.js")
+if args.short:
+    args.duck_db = 0.0
+    if args.out == os.path.join(HERE, "journey.mp4"):
+        args.out = os.path.join(HERE, "journey_short.mp4")
 if args.preview:
     args.fps = 15
-    if args.out.endswith("journey.mp4"):
+    if args.out.endswith(("journey.mp4", "journey_short.mp4")):
         args.out = args.out.replace(".mp4", "_preview.mp4")
 
 # ---- cues (same defaults and design lengths as journey.html) ----
 DEFAULT_CUES = {"intro": 0, "verse1": 14, "pre1": 40, "chorus1": 55, "inter1": 80, "verse2": 92, "pre2": 115,
                 "chorus2": 128, "bridge": 155, "quiet": 180, "last": 195, "outro": 230, "end": 252}
 cues = dict(DEFAULT_CUES)
-with open(os.path.join(HERE, "intro_html", "data", "journey_cues.js"), encoding="utf-8") as f:
+with open(os.path.join(HERE, "intro_html", "data", CUES_FILE), encoding="utf-8") as f:
     m = re.search(r"\{.*\}", re.sub(r"//.*", "", f.read()), re.S)
     if m:
         cues.update(json.loads(m.group(0)))
@@ -102,7 +109,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None)
         page = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=SCALE)
-        page.goto(f"http://127.0.0.1:{PORT}/intro_html/journey.html?capture=1&dur={dur:.3f}")
+        page.goto(f"http://127.0.0.1:{PORT}/intro_html/{PAGE}?capture=1&dur={dur:.3f}")
         page.wait_for_function("window.READY === true", timeout=60000)
         frames = int(round((t1_ - t0_) * args.fps))
         ff = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",

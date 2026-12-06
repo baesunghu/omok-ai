@@ -196,6 +196,7 @@
 웹 대국판      11x11_naps/hlt/web/server.py      관전판  11x11_naps/hlt/web/spectate.py
 축제 영상      festival/render_summary.py   (Playwright로 프레임 단위 렌더링)
 발자취 영상    festival/render_journey.py --audio 노래.wav   (환희의 송가 48인 합창 · 자막 · 큐: festival/intro_html/data/journey_lyrics.js · journey_cues.js)
+발자취 1분     festival/render_journey.py --short --audio 노래_1분.wav   (journey_short.html · data/journey_short_*.js)
 경로 설정      omok_paths.py                (Rapfi: OMOK_RAPFI_DIR, 기본값 engines/rapfi/)
 실행별 설정    각 실행 폴더의 run_config.py  (판 크기, 게이트, 학습률, 엔진, 감시 설정)
 ```
