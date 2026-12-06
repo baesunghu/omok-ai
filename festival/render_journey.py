@@ -1,13 +1,13 @@
-"""Render festival/intro_html/journey.html (오목 AI 발자취 x 라일락 100인 합창) to MP4.
+"""Render festival/intro_html/journey.html (오목 AI 발자취 x 합창: 환희의 송가 48인 / 라일락 100인) to MP4.
 
 Same frame-exact method as render_summary.py: the page draws any time t with window.seek(t),
 so every frame is a screenshot of seek(i / FPS) in headless 1920x1080 Chromium.
 Before rendering, this script writes intro_html/data/journey_env.js (the song's loudness per frame,
-so the 100 choir stones breathe with the music) and passes the song length as the end cue.
+so the choir stones breathe with the music) and passes the song length as the end cue.
 
 Usage:
-  python render_journey.py --audio lilac_choir_mix.wav              # full render -> journey_lilac.mp4
-  python render_journey.py --audio lilac_choir_mix.wav --preview    # 960x540, 15 fps, quick check
+  python render_journey.py --audio ode_to_joy_48_chimera_full.wav --duck-db -10   # full render -> journey.mp4
+  python render_journey.py --audio ode_to_joy_48_chimera_full.wav --preview       # 960x540, 15 fps, quick check
   python render_journey.py --audio x.wav --from 190 --to 230        # render only part of it
   python render_journey.py --audio x.wav --duck-db -20               # 좌절 구간을 더 작게 (0 = 끔)
 Needs: playwright (chromium), imageio-ffmpeg, soundfile, numpy. Internet for Google Fonts. Port 8794 free.
@@ -30,7 +30,7 @@ PORT = 8794
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--audio", required=True, help="노래 파일 (합창 + 반주 믹스 권장)")
-ap.add_argument("--out", default=os.path.join(HERE, "journey_lilac.mp4"))
+ap.add_argument("--out", default=os.path.join(HERE, "journey.mp4"))
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--preview", action="store_true", help="960x540, 15fps 빠른 확인용")
 ap.add_argument("--from", dest="t_from", type=float, default=0.0)
