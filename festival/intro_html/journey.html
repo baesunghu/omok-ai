@@ -37,8 +37,7 @@ canvas{position:absolute;left:0;top:0}
 <!-- 데이터 파일: 큐 시각(직접 수정), 음량 곡선(render_journey.py가 생성). 없으면 기본값 사용 -->
 <script src="data/journey_cues.js"></script>
 <script src="data/journey_env.js"></script>
-<!-- 노래 설정(인원 · 성부 · 크레딧)과 자막. 없으면 라일락 100인 기본값, 자막 없음 -->
-<script src="data/journey_song.js"></script>
+<!-- 왼쪽 아래 자막 (choir/chimera_choir.py 가 생성) -->
 <script src="data/journey_lyrics.js"></script>
 </head><body><div id="stage">
 <canvas id="bg" width="1920" height="1080"></canvas>
@@ -48,10 +47,10 @@ canvas{position:absolute;left:0;top:0}
 <div id="flash"></div></div>
 <div id="tap"></div>
 <script>
-// 2026-12 오목 AI 발자취 영상 (라일락 100인 합창) v2: 고등학생의 넉 달 — 손글씨 실험 일기, 학교와 노트북, 계절.
+// 2026-12 오목 AI 발자취 영상 (환희의 송가 48인 합창) v3: 고등학생의 넉 달 — 손글씨 실험 일기, 학교와 노트북, 계절.
 // 구조: 노래 구간(큐)마다 장면 하나. 큐 시각은 data/journey_cues.js 에서 바꾼다 (?tap=1 로 들으며 기록 가능).
 // 장면 안의 글자 시각은 "장면 시작으로부터 몇 초"이고, 실제 구간이 설계 길이보다 짧으면 비율대로 당겨진다.
-// 사용: journey.html?audio=../lilac_choir_mix.wav  (미리보기, 클릭하면 재생, 좌절 구간 볼륨도 적용)   ?tap=1 (큐 기록)   ?capture=1 (렌더링용)
+// 사용: journey.html?audio=../ode_to_joy_48_chimera_full.wav  (미리보기, 클릭하면 재생, 좌절 구간 볼륨도 적용)   ?tap=1 (큐 기록)   ?capture=1 (렌더링용)
 // 글자 크기 원칙: 제목 60~90px · 본문 40~52px · 보조 설명 34px 이상 · 한 화면에 글 3~4줄 이하
 const q = new URLSearchParams(location.search);
 const ACC = '#F0A050', LILAC = '#C7B2E8', SUB = 'color:#e2e2e2', MUTE = 'color:#c4c4c4';
@@ -63,16 +62,18 @@ const CUES = Object.assign({}, DEFAULT_CUES, window.JOURNEY_CUES || {});
 if (q.get('dur')) CUES.end = +q.get('dur');
 window.DURATION = CUES.end;
 const ENV = window.JOURNEY_ENV || null;
-// 노래 설정: data/journey_song.js 의 window.JOURNEY_SONG 이 있으면 덮어쓴다
+// 노래: 베토벤 「환희의 송가」 · 실러 독일어 원가사 · CHIMERA 48인 SATB 합창 (choir/chimera_choir.py)
+// (다른 노래로 바꾸려면 window.JOURNEY_SONG 으로 아래 값을 덮어쓰면 된다)
 const SONG = Object.assign({
-  voices: 100, title: '라일락 100인 합창', parts: null,           // parts: [[이름, 색], ...] → 돌을 성부별로 칠함
-  choirLine: '100명의 합창단을 만들었다',
-  techLine: '목소리를 혀 · 입술 · 턱의 움직임으로 분석해(SPARC) 100명으로',
-  credits: { intro: 'Music: ライラック — Mrs. GREEN APPLE · 100인 합창 버전 (비상업 학교 행사용)',
-             outro: 'Music: ライラック — Mrs. GREEN APPLE · Choir: SPARC 조음 합성 · omok-ai' },
+  voices: 48, title: '환희의 송가 48인 합창',
+  parts: [['여성 고음', '#F2A7C3'], ['여성 저음', '#C7B2E8'], ['남성 고음', '#8EC5F0'], ['남성 저음', '#9AD6A8']],   // 돌을 성부별로 칠함
+  choirLine: '48명의 합창단을 만들었다',
+  techLine: '폐 · 성대 · 혀 · 입술을 물리 법칙대로 시뮬레이션해서(CHIMERA) 한 명씩 노래하게',
+  credits: { intro: 'Music: L. v. Beethoven, 교향곡 9번 「환희의 송가」 · Text: F. Schiller, An die Freude',
+             outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 48 voices · 편곡 · 믹스: omok-ai' },
 }, window.JOURNEY_SONG || {});
 document.title = '오목 AI의 발자취 — ' + SONG.title;
-const LYRICS = q.get('lyrics') === '0' ? null : (window.JOURNEY_LYRICS || null);   // ?lyrics=0 으로 끄기 (편집기에서 직접 넣을 때)   // { fps, v: [0..1, ...] }
+const LYRICS = q.get('lyrics') === '0' ? null : (window.JOURNEY_LYRICS || null);   // ?lyrics=0 으로 끄기 (편집기에서 직접 넣을 때)
 const amp = (t) => { if (!ENV) return 0.5 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.7); const i = Math.floor(t * ENV.fps); return ENV.v[Math.max(0, Math.min(ENV.v.length - 1, i))] || 0; };
 
 const sceneStart = (k) => CUES[k], sceneEnd = (k) => CUES[ORDER[ORDER.indexOf(k) + 1]];
@@ -461,7 +462,7 @@ function rings(t) {
 }
 // 좌절 구간 볼륨: 2절 시작에서 1.5초 동안 줄이고, 좌절 일기가 끝나면 서서히 올려 "생각을 뒤집었다"(pre2)에서 원래대로.
 // render_journey.py 의 duck_gain() 과 같은 곡선 (바꾸면 둘 다 바꿀 것)
-const DUCK_DB = +(q.get('duck') || -16);
+const DUCK_DB = +(q.get('duck') || -10);
 function duckGain(t) {
   const a = CUES.verse2, h = at('verse2', 9), b = CUES.pre2, lo = Math.pow(10, DUCK_DB / 20);
   if (t < a || t >= b) return 1;

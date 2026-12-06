@@ -1,4 +1,4 @@
-"""Render festival/intro_html/journey.html (오목 AI 발자취 x 합창: 환희의 송가 48인 / 라일락 100인) to MP4.
+"""Render festival/intro_html/journey.html (오목 AI 발자취 x 환희의 송가 48인 합창) to MP4.
 
 Same frame-exact method as render_summary.py: the page draws any time t with window.seek(t),
 so every frame is a screenshot of seek(i / FPS) in headless 1920x1080 Chromium.
@@ -6,7 +6,7 @@ Before rendering, this script writes intro_html/data/journey_env.js (the song's 
 so the choir stones breathe with the music) and passes the song length as the end cue.
 
 Usage:
-  python render_journey.py --audio ode_to_joy_48_chimera_full.wav --duck-db -10   # full render -> journey.mp4
+  python render_journey.py --audio ode_to_joy_48_chimera_full.wav                # full render -> journey.mp4
   python render_journey.py --audio ode_to_joy_48_chimera_full.wav --preview       # 960x540, 15 fps, quick check
   python render_journey.py --audio x.wav --from 190 --to 230        # render only part of it
   python render_journey.py --audio x.wav --duck-db -20               # 좌절 구간을 더 작게 (0 = 끔)
@@ -35,11 +35,11 @@ ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--preview", action="store_true", help="960x540, 15fps 빠른 확인용")
 ap.add_argument("--from", dest="t_from", type=float, default=0.0)
 ap.add_argument("--to", dest="t_to", type=float, default=None)
-ap.add_argument("--duck-db", type=float, default=-16.0, help="좌절 구간에서 줄일 음량(dB). 0이면 끔")
+ap.add_argument("--duck-db", type=float, default=-10.0, help="좌절 구간에서 줄일 음량(dB). 0이면 끔")
 args = ap.parse_args()
 if args.preview:
     args.fps = 15
-    if args.out.endswith("journey_lilac.mp4"):
+    if args.out.endswith("journey.mp4"):
         args.out = args.out.replace(".mp4", "_preview.mp4")
 
 # ---- cues (same defaults and design lengths as journey.html) ----
