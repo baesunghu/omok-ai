@@ -102,12 +102,12 @@ const S = [
   ['wall', 0.2, 3.7, '그리고, 벽', 100, 64, 'serif', B, 'drop'],
   ['wall', 1.4, 3.7, '200 에폭을 넘겨도 3,000~4,000에서 멈췄다', 905, 40, 'sans', '', 'rise'],
 
-  ['rise', 0.2, 3.2, '생각을 뒤집었다', 120, 60, 'serif', B, 'drop'],
-  ['rise', 0.8, 3.2, '판단력을 끈 나를 연습 상대로 → 메기 학습법', 240, 46, 'sans', 'color:' + LILAC, 'rise'],
-  ['rise', 1.4, 3.2, '약 70시간 만에 최고난도 문제 15/18 통과', 330, 50, 'sans', B, 'zoom'],
-  ['rise', 3.4, null, '2026. 10. 28. 학교 축제', 230, 60, 'serif', B, 'zoom'],
-  ['rise', 3.9, null, '관람객 대국 연승', 340, 96, 'serif', B + ';color:' + ACC, 'zoom'],
-  ['rise', 6.3, null, '그런데, 선생님께는 졌다', 720, 50, 'serif', B, 'rise'],
+  ['rise', 0.2, 2.6, '생각을 뒤집었다', 120, 60, 'serif', B, 'drop'],
+  ['rise', 0.6, 2.6, '판단력을 끈 나를 연습 상대로 → 메기 학습법', 240, 46, 'sans', 'color:' + LILAC, 'rise'],
+  ['rise', 1.0, 2.6, '약 70시간 만에 최고난도 문제 15/18 통과', 330, 50, 'sans', B, 'zoom'],
+  ['rise', 2.8, null, '2026. 10. 28. 학교 축제', 230, 60, 'serif', B, 'zoom'],
+  ['rise', 3.1, null, '관람객 대국 연승', 340, 96, 'serif', B + ';color:' + ACC, 'zoom'],
+  ['rise', 4.8, null, '그런데, 선생님께는 졌다', 720, 50, 'serif', B, 'rise'],
 
   ['verdict', 0.2, null, '그런데, 정말 메기 덕분이었을까?', 110, 52, 'serif', B, 'type'],
   ['verdict', 5.0, null, '현재 테스트한 규모에서는, 효과 없음.', 830, 58, 'serif', B, 'zoom'],
@@ -282,7 +282,7 @@ function chartScene(t) {   // start: 올라가는 실력 곡선 → wall: 이어
   fx.restore();
 }
 
-const FEST = { k: 'rise', x0: 3.4, s0: 4.4, rate: 7, loss: 6.2 };   // 장면, 보이기 시작, 승 돌 시작, 초당 돌 수, 패 돌
+const FEST = { k: 'rise', x0: 2.8, s0: 3.4, rate: 9, loss: 4.7 };   // 장면, 보이기 시작, 승 돌 시작, 초당 돌 수, 패 돌
 function festivalStones(t) {   // 관람객 대국: "승" 돌이 하나씩 놓이고, 마지막에 선생님께 진 "패" 돌
   const F = FEST, v = vis(F.k, t, F.x0); if (v <= 0) return; const lt = local(F.k, t);
   fx.save(); fx.globalAlpha = v; fx.textAlign = 'center'; fx.font = font(30, 700);
@@ -336,7 +336,7 @@ function choir(t) {
     fx.beginPath(); fx.arc(x, y, (C / 2) * breath * pop + 10 * a, 0, 7);
     const pc = SONG.parts ? SONG.parts[partOf(i)][1] : null;
     fx.fillStyle = pc ? hexA(pc, 0.4 * a) : `rgba(199,178,232,${0.35 * a})`; fx.fill();
-    if (pc) { fx.beginPath(); fx.arc(x, y, (C * 0.42) * breath * pop, 0, 7); fx.fillStyle = pc; fx.fill();
+    if (pc) { fx.beginPath(); fx.arc(x, y, (C * (V > 60 ? 0.36 : 0.42)) * breath * pop, 0, 7); fx.fillStyle = pc; fx.fill();
       fx.strokeStyle = 'rgba(0,0,0,0.35)'; fx.lineWidth = 2; fx.stroke(); }
     else stone(x, y, 22 * breath * pop, i % 2 ? 2 : 1);
   }
@@ -371,7 +371,7 @@ function timeline(t) {
 }
 
 function rings(t) {
-  [at('rise', 0.2), at('rise', 3.9), at('rise', 6.2), at('verdict', 5.0), at('choir', 0.8), at('outro', 1.2)].forEach((a) => {
+  [at('rise', 0.2), at('rise', 3.1), at('rise', 4.7), at('verdict', 5.0), at('choir', 0.8), at('outro', 1.2)].forEach((a) => {
     const d = t - a; if (d < 0 || d > 1.4) return;
     fx.save(); fx.strokeStyle = `rgba(199,178,232,${0.6 * (1 - d / 1.4)})`; fx.lineWidth = 6;
     fx.beginPath(); fx.arc(960, 540, 120 + d * 900, 0, 7); fx.stroke(); fx.restore(); });
