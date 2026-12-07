@@ -14,25 +14,25 @@ window.JOURNEY_LYRICS = [
  },
  {
   "t0": 20.7,
-  "t1": 26.97,
+  "t1": 28.27,
   "de": "Deine Zauber binden wieder, was die Mode streng geteilt;",
   "ko": "세상이 엄격히 갈라놓은 것을 그대의 마법이 다시 묶고"
  },
  {
-  "t0": 27.37,
-  "t1": 33.63,
+  "t0": 30.7,
+  "t1": 36.97,
   "de": "alle Menschen werden Brüder, wo dein sanfter Flügel weilt.",
   "ko": "그대의 부드러운 날개가 머무는 곳에서 모든 사람은 형제가 되리"
  },
  {
-  "t0": 34.03,
-  "t1": 40.3,
+  "t0": 37.37,
+  "t1": 43.63,
   "de": "Deine Zauber binden wieder, was die Mode streng geteilt;",
   "ko": "세상이 엄격히 갈라놓은 것을 그대의 마법이 다시 묶고"
  },
  {
-  "t0": 40.7,
-  "t1": 48.93,
+  "t0": 44.03,
+  "t1": 52.26,
   "de": "alle Menschen werden Brüder, wo dein sanfter Flügel weilt.",
   "ko": "그대의 부드러운 날개가 머무는 곳에서 모든 사람은 형제가 되리"
  }

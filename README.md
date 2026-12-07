@@ -196,7 +196,7 @@
 웹 대국판      11x11_naps/hlt/web/server.py      관전판  11x11_naps/hlt/web/spectate.py
 축제 영상      festival/render_summary.py   (Playwright로 프레임 단위 렌더링)
 발자취 영상    festival/render_journey.py --audio 노래.wav   (환희의 송가 48인 합창 · 자막 · 큐: festival/intro_html/data/journey_lyrics.js · journey_cues.js)
-발자취 1분     festival/render_journey.py --short --audio 노래_1분.wav   (journey_short.html · data/journey_short_*.js)
+발자취 1분     festival/render_journey.py --short --audio 노래_1분.wav   (journey_short.html · data/journey_short_*.js, 100인 합창 + 샘플 악기 반주, '생각을 뒤집었다' 앞 2마디 간주)
 경로 설정      omok_paths.py                (Rapfi: OMOK_RAPFI_DIR, 기본값 engines/rapfi/)
 실행별 설정    각 실행 폴더의 run_config.py  (판 크기, 게이트, 학습률, 엔진, 감시 설정)
 ```
@@ -211,7 +211,7 @@
   네트워크 가중치([rapfi-networks](https://github.com/dhbloo/rapfi-networks))는 CC0.
 - PyTorch, pybind11 (BSD 계열).
 - 축제 영상 음악: “Your New Home” (Evan Alderete & Gooseworx), Epic arrangement by Carameii — 음원 파일은 포함하지 않음.
-- 발자취 영상 음악: 베토벤 교향곡 9번 「환희의 송가」(실러 「An die Freude」 독일어 원가사, 퍼블릭 도메인) — 물리 모델 발성 합성기 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth)(MIT)로 만든 48인 SATB 합창. 자막의 한국어 번역은 직접 옮긴 것.
+- 발자취 영상 음악: 베토벤 교향곡 9번 「환희의 송가」(실러 「An die Freude」 독일어 원가사, 퍼블릭 도메인) — 물리 모델 발성 합성기 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth)(MIT)로 만든 48인 SATB 합창(1분 버전은 100인). 1분 버전 반주는 사운드폰트 FluidR3_GM(MIT)을 fluidsynth로 연주. 자막의 한국어 번역은 직접 옮긴 것.
 
 <div align="center"><br>
 
