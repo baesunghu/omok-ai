@@ -47,7 +47,7 @@ canvas{position:absolute;left:0;top:0}
 <div id="flash"></div></div>
 <div id="tap"></div>
 <script>
-// 2026-12 오목 AI 발자취 영상 · 1분 버전 (환희의 송가 100인 합창 + 반주, 1분 144박). 긴 버전은 journey.html.
+// 2026-12 오목 AI 발자취 영상 · 1분 버전 (환희의 송가 121인 합창 + 반주, 1분 144박). 긴 버전은 journey.html.
 // 구조: 반주 전주(제목) → 노래 프레이즈(약 6.7초, 1분 144박)마다 장면 하나 — 시작 · 성장 · 벽 · 반전과 축제 · 검증 · 합창 → 마무리.
 // 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --short 가 생성). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
 // 사용: journey_short.html?audio=../ode_to_joy_100_chimera_1min.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)
@@ -61,16 +61,16 @@ const CUES = Object.assign({}, DEFAULT_CUES, window.JOURNEY_CUES || {});
 if (q.get('dur')) CUES.end = +q.get('dur');
 window.DURATION = CUES.end;
 const ENV = window.JOURNEY_ENV || null;
-// 노래: 베토벤 「환희의 송가」 · 실러 독일어 원가사 · CHIMERA 48인 SATB 합창 (choir/chimera_choir.py)
+// 노래: 베토벤 「환희의 송가」 · 실러 독일어 원가사 · CHIMERA 121인 SATB 합창 (choir/chimera_choir.py)
 // (다른 노래로 바꾸려면 window.JOURNEY_SONG 으로 아래 값을 덮어쓰면 된다)
 const SONG = Object.assign({
-  voices: 100, title: '환희의 송가 100인 합창',
-  // [성부, 색, 인원] → 돌을 성부별로 칠함 (choir/chimera_choir.py --voices 100 의 나눔과 같게)
-  parts: [['여성 고음', '#F2A7C3', 28], ['여성 저음', '#C7B2E8', 26], ['남성 고음', '#8EC5F0', 22], ['남성 저음', '#9AD6A8', 24]],
-  choirLine: '100명의 합창단을 만들었다',
-  techLine: '남녀노소의 몸을 하나씩 물리 시뮬레이션(CHIMERA) · 어른 74 · 청소년 12 · 어린이 14',
+  voices: 121, title: '환희의 송가 121인 합창',
+  // [성부, 색, 인원] → 돌을 성부별로 칠함 (choir/chimera_choir.py --voices 121 의 나눔과 같게, 11×11 판을 가득 채움)
+  parts: [['여성 고음', '#F2A7C3', 34], ['여성 저음', '#C7B2E8', 31], ['남성 고음', '#8EC5F0', 27], ['남성 저음', '#9AD6A8', 29]],
+  choirLine: '121명의 합창단을 만들었다',
+  techLine: '남녀노소의 몸을 하나씩 물리 시뮬레이션(CHIMERA) · 어른 89 · 청소년 15 · 어린이 17',
   credits: { intro: 'Music: L. v. Beethoven, 교향곡 9번 「환희의 송가」 · Text: F. Schiller, An die Freude',
-             outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 100 voices · 편곡 · 반주 · 믹스: omok-ai' },
+             outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 121 voices · 편곡 · 반주 · 믹스: omok-ai' },
 }, window.JOURNEY_SONG || {});
 document.title = '오목 AI의 발자취 — ' + SONG.title;
 const LYRICS = q.get('lyrics') === '0' ? null : (window.JOURNEY_LYRICS || null);   // ?lyrics=0 으로 끄기 (편집기에서 직접 넣을 때)
