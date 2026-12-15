@@ -85,6 +85,10 @@
 !/festival/intro_html/journey_short.html
 !/festival/render_journey.py
 /festival/intro_html/data/journey_env.js
+# 2026-12: 완성된 1분 영상 (121인 합창, 30fps / 60fps)
+!/festival/video/
+/festival/video/*
+!/festival/video/*.mp4
 
 # never: backups, generated game viewers (visitor games)
 *.bak*
