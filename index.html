@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NAPS 오목</title>
+<title>황혼 오목</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
 <style>
@@ -36,8 +36,8 @@ a{color:var(--acc)}
 <body>
 <main>
   <section>
-    <h1>NAPS 오목</h1>
-    <p class="lede">자가대국만으로 처음부터 학습한 11x11 오목 AI입니다. 신경망이 지금 이 브라우저 안에서 돌아갑니다.</p>
+    <h1>황혼 오목</h1>
+    <p class="lede">자가대국과 오목 증명 데이터로 학습한 11x11 오목 AI ‘황혼’(v14)입니다. 신경망이 지금 이 브라우저 안에서 돌아갑니다.</p>
     <canvas id="board" aria-label="11x11 오목판"></canvas>
   </section>
   <section class="panel">
@@ -65,7 +65,7 @@ a{color:var(--acc)}
       <button id="new">새 게임</button>
       <button id="undo">한 수 무르기</button>
     </div>
-    <p class="small">규칙: 가로·세로·대각선으로 다섯 개 이상 먼저 놓으면 승리. 모델은 NetV3 (128x8, 2.7M 파라미터).
+    <p class="small">규칙: 가로·세로·대각선으로 다섯 개 이상 먼저 놓으면 승리. 모델은 황혼 v14, NetV3 (128x8, 2.7M 파라미터).
       <a href="https://github.com/baesunghu/omok-ai">소스 코드</a> · <a href="blog/">제작기 읽기</a> · <a href="blog/en.html">The story (English)</a></p>
   </section>
 </main>
@@ -144,7 +144,7 @@ document.getElementById("undo").onclick = () => {
 addEventListener("resize", draw);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 draw();
-loadModel("naps_v3.onnx").then(() => { ready = true; newGame(); })
+loadModel("hwanghon_v014.onnx").then(() => { ready = true; newGame(); })
   .catch(e => setStatus("모델을 불러오지 못했습니다: " + e.message));
 </script>
 </body>
