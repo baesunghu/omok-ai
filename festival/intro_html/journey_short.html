@@ -26,9 +26,14 @@ canvas{position:absolute;left:0;top:0}
 .note .ln{white-space:nowrap}
 .note::before{content:'';position:absolute;left:50%;top:-16px;width:150px;height:34px;margin-left:-75px;
       background:rgba(240,230,190,.75);transform:rotate(-2deg);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+/* 중요 키워드: 라일락 글자 + 왼쪽에서 오른쪽으로 그어지는 형광펜 (--h = 0~100%, seek 가 정함) */
+.hl{color:#D3C1F2;padding:0 .1em;margin:0 -.1em;border-radius:.12em;
+    background:linear-gradient(rgba(178,140,245,.55),rgba(178,140,245,.55)) no-repeat 0 92%/var(--h,0%) 26%}
+.note .hl{color:inherit;background-image:linear-gradient(rgba(178,140,240,.62),rgba(178,140,240,.62));background-size:var(--h,0%) 62%;background-position:0 62%}
 /* 노래 자막: 왼쪽 아래 (data/journey_lyrics.js 가 있을 때만) */
 #lyric{position:absolute;left:72px;bottom:46px;width:1120px;opacity:0;text-shadow:0 0 16px #000,0 2px 5px #000}
-#lyric .de{font:italic 30px/1.35 'Noto Serif KR',serif;color:#d9cdf0}
+#lyric .de{font:italic 30px/1.35 'Noto Serif KR',serif;color:#d4d4d4}
+#lyric .de .hl{background:none}
 #lyric .ko{font:700 38px/1.4 'Noto Sans KR',sans-serif;color:#fff;margin-top:4px}
 #credit.right{left:auto;right:72px;width:auto;text-align:right;top:auto;bottom:118px;font-size:24px}
 #tap{position:fixed;right:10px;top:10px;width:520px;max-height:90vh;overflow:auto;background:rgba(20,20,20,.92);color:#ddd;
@@ -47,12 +52,15 @@ canvas{position:absolute;left:0;top:0}
 <div id="flash"></div></div>
 <div id="tap"></div>
 <script>
-// 2026-12 오목 AI 발자취 영상 · 1분 버전 + 황혼 (환희의 송가 121인 합창 + 반주, 1분 144박, 약 1분 22초). 긴 버전은 journey.html.
+// 2026-12 오목 AI 발자취 영상 · 1분 버전 + 황혼 (환희의 송가 121인 합창 + 반주, 0.85배속, 약 1분 37초). 긴 버전은 journey.html.
 // 구조: 반주 전주(제목) → 노래 프레이즈(약 6.7초, 1분 144박)마다 장면 하나 — 시작 · 성장 · 벽 · 반전과 축제 · 검증 · 합창
 //       → 황혼 네 장면(질문 · 채점 고리 · 착각과 다시 시작 · 260과 유보) → 마무리.
 //       황혼 자리는 다시 녹음하지 않고 마지막 "B → A3" 한 쌍을 두 번 더 이어 붙여 만든다 (choir/tools/twilight_extend.py).
 // 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --short 가 만들고 twilight_extend.py 가 늘림). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
-// 사용: journey_short.html?audio=../ode_to_joy_100_chimera_1min.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)
+// 배속: 큐 · 자막 · 장면 시각은 모두 원래 빠르기(1분 144박) 기준이고, 아래 SPEED 가 화면 전체를 한꺼번에 느리게 한다.
+//       음악도 같은 배속으로 늘린 파일을 써야 맞는다 (choir/tools/slow_down.py --speed 0.85).
+// 강조: 글자 안의 [[키워드]] 는 라일락 형광펜으로 칠해진다. 한 화면에 한두 개만.
+// 사용: journey_short.html?audio=../ode_to_joy_121_clear_twilight_x085.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)   ?speed=1 (원래 빠르기)
 // 글자 크기 원칙: 제목 60~90px · 본문 40~52px · 보조 설명 34px 이상 · 한 화면에 글 3~4줄 이하
 const q = new URLSearchParams(location.search);
 const ACC = '#F0A050', LILAC = '#C7B2E8', SUB = 'color:#e2e2e2', MUTE = 'color:#c4c4c4';
@@ -61,8 +69,9 @@ const DEFAULT_CUES = { intro: 0, start: 16.0, wall: 24.8, rise: 33.5, verdict: 4
                        dusk: 58.6, loop: 65.3, illusion: 72.0, proof: 78.7, outro: 84.8, end: 93.0 };   // 설계 길이 (실제가 짧으면 비율대로 당겨짐)
 const DESIGN = {}; ORDER.slice(0, -1).forEach((k, i) => DESIGN[k] = DEFAULT_CUES[ORDER[i + 1]] - DEFAULT_CUES[k]);
 const CUES = Object.assign({}, DEFAULT_CUES, window.JOURNEY_CUES || {});
-if (q.get('dur')) CUES.end = +q.get('dur');
-window.DURATION = CUES.end;
+const SPEED = +q.get('speed') || 0.85;   // 화면 시각 = 실제 시각 × SPEED
+if (q.get('dur')) CUES.end = +q.get('dur') * SPEED;
+window.DURATION = CUES.end / SPEED;
 const ENV = window.JOURNEY_ENV || null;
 // 노래: 베토벤 「환희의 송가」 · 실러 독일어 원가사 · CHIMERA 121인 SATB 합창 (choir/chimera_choir.py)
 // (다른 노래로 바꾸려면 window.JOURNEY_SONG 으로 아래 값을 덮어쓰면 된다)
@@ -70,14 +79,14 @@ const SONG = Object.assign({
   voices: 121, title: '환희의 송가 121인 합창',
   // [성부, 색, 인원] → 돌을 성부별로 칠함 (choir/chimera_choir.py --voices 121 의 나눔과 같게, 11×11 판을 가득 채움)
   parts: [['여성 고음', '#F2A7C3', 34], ['여성 저음', '#C7B2E8', 31], ['남성 고음', '#8EC5F0', 27], ['남성 저음', '#9AD6A8', 29]],
-  choirLine: '121명의 합창단을 만들었다',
-  techLine: '남녀노소의 몸을 하나씩 물리 시뮬레이션(CHIMERA) · 어른 89 · 청소년 15 · 어린이 17',
+  choirLine: '[[121명의 합창단]]을 만들었다',
+  techLine: '남녀노소의 몸을 하나씩 [[물리 시뮬레이션]](CHIMERA) · 어른 89 · 청소년 15 · 어린이 17',
   credits: { intro: 'Music: L. v. Beethoven, 교향곡 9번 「환희의 송가」 · Text: F. Schiller, An die Freude',
              outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 121 voices · 편곡 · 반주 · 믹스: omok-ai' },
 }, window.JOURNEY_SONG || {});
 document.title = '오목 AI의 발자취 — ' + SONG.title;
 const LYRICS = q.get('lyrics') === '0' ? null : (window.JOURNEY_LYRICS || null);   // ?lyrics=0 으로 끄기 (편집기에서 직접 넣을 때)
-const amp = (t) => { if (!ENV) return 0.5 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.7); const x = t * ENV.fps, i = Math.floor(x), f = x - i;   // 음량은 초당 30개 → 60/120fps 에서도 계단 없이 이어지게 보간
+const amp = (t) => { if (!ENV) return 0.5 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.7); const x = t / SPEED * ENV.fps, i = Math.floor(x), f = x - i;   // 음량은 초당 30개 → 60/120fps 에서도 계단 없이 이어지게 보간
   const g = (k) => ENV.v[Math.max(0, Math.min(ENV.v.length - 1, k))] || 0; return g(i) * (1 - f) + g(i + 1) * f; };
 
 const sceneStart = (k) => CUES[k], sceneEnd = (k) => CUES[ORDER[ORDER.indexOf(k) + 1]];
@@ -91,33 +100,33 @@ const B = 'font-weight:700';
 const S = [
   // 반주 전주(약 8.5초): 제목
   ['intro', 0.5, 7.4, '오목 AI의 발자취', 390, 104, 'serif', B, 'zoom'],
-  ['intro', 1.6, 7.4, '고등학생 한 명과 노트북 한 대의 넉 달', 545, 46, 'serif', 'color:' + LILAC, 'rise'],
+  ['intro', 1.6, 7.4, '고등학생 한 명과 [[노트북 한 대]]의 넉 달', 545, 46, 'serif', SUB, 'rise'],
   // 노래 시작
   ['intro', 8.1, 11.2, '2016. 3. 13.', 360, 46, 'serif', MUTE, 'blur'],
-  ['intro', 8.5, 11.2, '알파고의 착수를 보며 자란 아이가 있었다.', 440, 58, 'serif', '', 'blur'],
+  ['intro', 8.5, 11.2, '[[알파고]]의 착수를 보며 자란 아이가 있었다.', 440, 58, 'serif', '', 'blur'],
   ['intro', 11.5, null, '10년 뒤, 고등학생이 된 그 아이는', 330, 48, 'serif', SUB, 'rise'],
-  ['intro', 12.0, null, '노트북 한 대로 오목 AI를 만들기 시작했다', 410, 64, 'serif', B, 'zoom'],
-  ['intro', 12.8, null, 'GTX 1050 (4 GB) · 연구비 0원 · 사람의 기보 없이', 540, 40, 'sans', SUB, 'rise'],
+  ['intro', 12.0, null, '노트북 한 대로 [[오목 AI]]를 만들기 시작했다', 410, 64, 'serif', B, 'zoom'],
+  ['intro', 12.8, null, 'GTX 1050 (4 GB) · 연구비 0원 · [[사람의 기보 없이]]', 540, 40, 'sans', SUB, 'rise'],
 
   ['start', 0.2, null, '실력이 오르기 시작했다', 100, 60, 'serif', B, 'drop'],
-  ['start', 5.4, null, '첫 졸업 모델 "여명"', 200, 70, 'serif', B + ';color:' + LILAC, 'zoom'],
+  ['start', 5.4, null, '첫 졸업 모델 [["여명"]]', 200, 70, 'serif', B, 'zoom'],
   ['start', 6.2, null, '2026. 9. 29. · 시작 45일째', 905, 40, 'sans', 'color:' + ACC, 'rise'],
 
-  ['wall', 0.2, 3.7, '그리고, 벽', 100, 64, 'serif', B, 'drop'],
-  ['wall', 1.4, 3.7, '200 에폭을 넘겨도 3,000~4,000에서 멈췄다', 905, 40, 'sans', '', 'rise'],
+  ['wall', 0.2, 3.7, '그리고, [[벽]]', 100, 64, 'serif', B, 'drop'],
+  ['wall', 1.4, 3.7, '200 에폭을 넘겨도 [[3,000~4,000에서 멈췄다]]', 905, 40, 'sans', '', 'rise'],
 
   // 간주 2마디(합창 쉼, 반주만) = '생각을 뒤집었다' → 3.6초에 합창이 큰 프레이즈로 다시 들어오며 '15 / 18 통과'
-  ['rise', 0.2, 5.2, '생각을 뒤집었다', 150, 96, 'serif', B, 'flip'],
-  ['rise', 1.2, 5.2, '판단력을 끈 나를 연습 상대로 → 메기 학습법', 290, 48, 'sans', 'color:' + LILAC, 'rise'],
+  ['rise', 0.2, 5.2, '생각을 [[뒤집었다]]', 150, 96, 'serif', B, 'flip'],
+  ['rise', 1.2, 5.2, '판단력을 끈 나를 연습 상대로 → [[메기 학습법]]', 290, 48, 'sans', SUB, 'rise'],
   ['rise', 2.4, 5.2, '최고난도 문제 18개', 450, 34, 'sans', MUTE, 'rise'],
-  ['rise', 3.6, 5.2, '약 70시간 만에 15 / 18 통과', 690, 64, 'serif', B, 'zoom'],
+  ['rise', 3.6, 5.2, '약 70시간 만에 [[15 / 18]] 통과', 690, 64, 'serif', B, 'zoom'],
   ['rise', 5.4, null, '2026. 10. 28. 학교 축제', 230, 60, 'serif', B, 'zoom'],
-  ['rise', 5.7, null, '관람객 대국 연승', 340, 96, 'serif', B + ';color:' + ACC, 'zoom'],
-  ['rise', 7.0, null, '그런데, 선생님께는 졌다', 720, 50, 'serif', B, 'rise'],
+  ['rise', 5.7, null, '관람객 대국 [[연승]]', 340, 96, 'serif', B, 'zoom'],
+  ['rise', 7.0, null, '그런데, 선생님께는 [[졌다]]', 720, 50, 'serif', B, 'rise'],
 
-  ['verdict', 0.2, null, '그런데, 정말 메기 덕분이었을까?', 110, 52, 'serif', B, 'type'],
-  ['verdict', 5.0, null, '현재 테스트한 규모에서는, 효과 없음.', 830, 58, 'serif', B, 'zoom'],
-  ['verdict', 6.1, null, '기대와 다른 결과도, 그대로 적었다.', 920, 38, 'sans', 'color:' + LILAC, 'rise'],
+  ['verdict', 0.2, null, '그런데, 정말 [[메기]] 덕분이었을까?', 110, 52, 'serif', B, 'type'],
+  ['verdict', 5.0, null, '현재 테스트한 규모에서는, [[효과 없음]].', 830, 58, 'serif', B, 'zoom'],
+  ['verdict', 6.1, null, '기대와 다른 결과도, [[그대로 적었다]].', 920, 38, 'sans', SUB, 'rise'],
 
   ['choir', 0.2, null, '그리고, 같은 노트북으로', 110, 50, 'serif', SUB, 'rise'],
   ['choir', 0.8, null, SONG.choirLine, 190, 76, 'serif', B, 'zoom'],
@@ -125,25 +134,25 @@ const S = [
 
   // 황혼 (2026. 12. 13.~): 인수인계 문서의 확인된 숫자 · 표현만 씀 ("증명 완료/해결", "17.5% 완료", "황혼 덕분에 260개" 같은 말은 쓰지 않음)
   ['dusk', 0.2, null, '12. 13. 세 번째 모델', 112, 40, 'sans', 'color:' + ACC, 'rise'],
-  ['dusk', 0.4, null, '두는 AI에서, 증명을 돕는 AI로', 170, 70, 'serif', B, 'zoom'],
-  ['dusk', 3.2, null, '11×11 오목, 흑은 반드시 이길까?', 600, 64, 'serif', B + ';color:' + ACC, 'zoom'],
+  ['dusk', 0.4, null, '두는 AI에서, [[증명을 돕는 AI]]로', 170, 70, 'serif', B, 'zoom'],
+  ['dusk', 3.2, null, '11×11 오목, 흑은 [[반드시]] 이길까?', 600, 64, 'serif', B, 'zoom'],
   ['dusk', 4.0, null, '15×15는 흑 필승으로 증명됨 · 11×11은 공개된 답을 찾지 못했다', 700, 36, 'sans', MUTE, 'rise'],
 
-  ['loop', 0.2, null, '증명은 믿지 않는다, 채점한다', 100, 66, 'serif', B, 'drop'],
+  ['loop', 0.2, null, '증명은 믿지 않는다, [[채점한다]]', 100, 66, 'serif', B, 'drop'],
   ['loop', 3.4, null, '황혼은 증명을 빠르게 할 수는 있어도,', 630, 52, 'serif', B, 'rise'],
-  ['loop', 3.9, null, '틀리게 만들 수는 없다', 705, 66, 'serif', B + ';color:' + ACC, 'zoom'],
+  ['loop', 3.9, null, '[[틀리게 만들 수는 없다]]', 705, 66, 'serif', B, 'zoom'],
 
-  ['illusion', 0.2, null, '이긴 판만 본 황혼은, 모든 판을 이긴다고 믿었다', 100, 56, 'serif', B, 'drop'],
-  ['illusion', 0.9, 2.3, '첫 황혼 138개 버전 · 판세 판단이 모든 판에서 "흑 필승"', 448, 40, 'sans', SUB, 'rise'],
-  ['illusion', 2.5, null, '12. 13. 138개를 모두 버리고, 정오에서 다시', 444, 48, 'serif', B + ';color:' + ACC, 'rise'],
-  ['illusion', 4.3, null, '※ 시험 국면에 학습 국면과 이웃한 국면이 섞여, 실제보다 높게 나올 수 있음', 760, 34, 'sans', MUTE, 'rise'],
+  ['illusion', 0.2, null, '이긴 판만 본 황혼은, [[모든 판을 이긴다]]고 믿었다', 100, 56, 'serif', B, 'drop'],
+  ['illusion', 0.6, 3.1, '첫 황혼 138개 버전 · 판세 판단이 모든 판에서 "흑 필승"', 448, 40, 'sans', SUB, 'rise'],
+  ['illusion', 3.2, null, '12. 13. [[138개를 모두 버리고]], 정오에서 다시', 444, 48, 'serif', B, 'rise'],
+  ['illusion', 3.9, null, '※ 시험 국면에 학습 국면과 이웃한 국면이 섞여, 실제보다 높게 나올 수 있음', 760, 34, 'sans', MUTE, 'rise'],
 
-  ['proof', 0.2, null, '끝내지 못했다. 채점된 것은 남는다', 100, 64, 'serif', B, 'drop'],
-  ['proof', 1.0, null, '엔진끼리 둔 한 판의 갈림길 1,484개 중 260개 증명 · 두 채점기 모두 통과', 392, 38, 'sans', SUB, 'rise'],
-  ['proof', 3.2, null, '포기가 아니라, 유보', 676, 76, 'serif', B + ';color:' + ACC, 'zoom'],
+  ['proof', 0.2, null, '끝내지 못했다. [[채점된 것]]은 남는다', 100, 64, 'serif', B, 'drop'],
+  ['proof', 1.0, null, '엔진끼리 둔 한 판의 갈림길 1,484개 중 [[260개 증명]] · 두 채점기 모두 통과', 392, 38, 'sans', SUB, 'rise'],
+  ['proof', 3.2, null, '포기가 아니라, [[유보]]', 676, 76, 'serif', B, 'zoom'],
 
   ['outro', 0.4, null, '고2의 여름 끝에서 겨울까지, 노트북 한 대의 기록', 300, 46, 'serif', SUB, 'rise'],
-  ['outro', 1.2, null, '머리는 차갑게, 마음은 뜨겁게.', 400, 86, 'serif', B, 'zoom'],
+  ['outro', 1.2, null, '머리는 [[차갑게]], 마음은 [[뜨겁게]].', 400, 86, 'serif', B, 'zoom'],
   ['outro', 2.6, null, 'github.com/baesunghu/omok-ai', 560, 38, 'sans', SUB, 'rise'],
   ['outro', 3.3, null, '배성훈 · 2026', 640, 42, 'serif', SUB, 'rise'],
 ];
@@ -151,7 +160,7 @@ const S = [
 // 손글씨 실험 일기: [장면, 시작, 끝(null=장면 끝), 가운데 x, top, 기울기(도), 날짜, [줄...]]
 // README 내용을 바탕으로 쓴 초안. 자기 말투로 고쳐 쓰면 더 좋다.
 const NOTES = [
-  ['wall', 3.9, null, 960, 300, 1.2, '벽 앞에서', ['200 에폭째. 또 3,000 근처.', '포기할까 싶다.']],
+  ['wall', 3.7, null, 960, 300, 1.2, '벽 앞에서', ['200 에폭째. 또 3,000 근처.', '[[포기할까]] 싶다.']],
 ];
 
 // 아래 크레딧 (장면, 시작, 끝)
@@ -165,9 +174,13 @@ const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
 // 자막이 있으면 화면 아래쪽 글자를 조금 올려 왼쪽 아래 자막 자리(y 930~)를 비운다
 const LIFT = { 790: 740, 856: 800, 922: 860, 905: 850, 830: 775, 920: 865 };
+// "[[키워드]]" 를 형광펜 조각으로 나눔. 조각마다 span 하나 (타자 효과는 조각별로 글자 수만큼만 채움)
+const split = (s) => s.split(/(\[\[.+?\]\])/).filter(Boolean).map((p) => p.startsWith('[[') ? [p.slice(2, -2), true] : [p, false]);
+function fillHL(e, s) { e.textContent = ''; split(s).forEach(([p, hl]) => { const x = document.createElement('span'); if (hl) x.className = 'hl'; x.textContent = p; e.appendChild(x); }); }
+const mark = (e, x) => e.style.setProperty('--h', (100 * (1 - Math.pow(1 - cl(x), 2))).toFixed(2) + '%');   // 형광펜이 그어진 정도
 const els = S.map(([, , , txt, top, size, font, ex]) => {
   if (LYRICS && LIFT[top]) top = LIFT[top];
-  const d = document.createElement('div'); d.className = 't ' + font; d.textContent = txt;
+  const d = document.createElement('div'); d.className = 't ' + font; fillHL(d, txt);
   d.style.cssText = `top:${top}px;font-size:${size}px;${ex || ''}`; st.insertBefore(d, document.getElementById('credit')); return d;
 });
 function drawText(i, t) {
@@ -184,7 +197,10 @@ function drawText(i, t) {
   else if (fx === 'flip') { const kf = ease((t - a) / 1.3); tr = `perspective(900px) rotateX(${(1 - kf) * 180}deg)`;
     e.style.backfaceVisibility = 'hidden'; }
   const kiF = fx === 'flip' ? cl((t - a) / 0.25) : ki;
-  if (fx === 'type') { const n = Math.floor(cl((t - a) / 1.6) * txt.length); e.textContent = txt.slice(0, n) + (t - a < 1.9 && Math.floor(t * 3) % 2 ? '|' : ''); }
+  if (fx === 'type') { const P = split(txt), N = P.reduce((m, [p]) => m + p.length, 0); let n = Math.floor(cl((t - a) / 1.6) * N);
+    P.forEach(([p], j) => { e.children[j].textContent = p.slice(0, n); n = Math.max(0, n - p.length); });
+    if (t - a < 1.9 && Math.floor(t * 3) % 2) e.children[P.length - 1].textContent += '|'; }
+  mark(e, (t - a - (fx === 'type' ? 1.7 : 0.55)) / 0.5);
   tr += ` translateY(${-(1 - out) * 20}px)`;
   e.style.opacity = (fx === 'type' ? 1 : kiF) * out;
   e.style.transform = tr; e.style.filter = fl + (out < 1 ? ` blur(${(1 - out) * 8}px)` : '');
@@ -196,7 +212,7 @@ const noteEls = NOTES.map(([, , , cx, top, , date, lines]) => {
   d.style.left = (cx - 440) + 'px'; d.style.top = top + 'px';
   d.innerHTML = `<div class="date"></div>` + lines.map(() => '<div class="ln"></div>').join('');
   d.querySelector('.date').textContent = date;
-  d.querySelectorAll('.ln').forEach((l, i) => l.textContent = lines[i]);
+  d.querySelectorAll('.ln').forEach((l, i) => fillHL(l, lines[i]));
   st.insertBefore(d, document.getElementById('credit')); return d;
 });
 function drawNote(i, t) {
@@ -208,7 +224,8 @@ function drawNote(i, t) {
   e.style.transform = `translateY(${(1 - ki) * 50 - (1 - out) * 20}px) rotate(${rot + (1 - ki) * 3}deg)`;
   // 한 줄씩 손으로 쓰듯 왼쪽부터 드러남
   const parts = [e.querySelector('.date'), ...e.querySelectorAll('.ln')];
-  parts.forEach((p, j) => { const r = cl((t - a - 0.5 - j * 1.1) / (0.35 + 0.035 * (p.textContent.length)));
+  mark(e, (t - a - 0.3 - (parts.length - 1) * 0.6 - 0.7) / 0.4);
+  parts.forEach((p, j) => { const r = cl((t - a - 0.3 - j * 0.6) / (0.35 + 0.035 * (p.textContent.length)));
     p.style.clipPath = `inset(-10px ${100 - r * 100}% -10px -10px)`; });
 }
 
@@ -455,12 +472,12 @@ function illusion(t) {   // 첫 황혼 138개 → 전부 버림 → 같은 시�
   fx.save();
   for (let i = 0; i < N; i++) {
     const k = ease((lt - 0.5 - i * 0.8 / N) / 0.25); if (k <= 0) continue;
-    const die = cl((lt - 2.1 - rnd(i + 900) * 0.6) / 0.6);           // 하나씩 꺼지며 떨어짐 (버림)
+    const die = cl((lt - 2.6 - rnd(i + 900) * 0.6) / 0.6);           // 하나씩 꺼지며 떨어짐 (버림)
     const r = Math.floor(i / C), c = i % C;
     fx.globalAlpha = v * k * (1 - die); fx.fillStyle = die > 0 ? '#777' : ACC;
     fx.fillRect(x0 + c * (S_ + G_), y0 + r * (S_ + G_) + die * die * 140, S_, S_);
   }
-  const kb = ease((lt - 3.1) / 1.0);
+  const kb = ease((lt - 3.5) / 0.9);
   if (kb > 0) {
     const L = 640, W = 820, bar = (y, p, col, nm) => {
       fx.fillStyle = 'rgba(255,255,255,0.08)'; fx.fillRect(L, y, W, 52);
@@ -526,7 +543,8 @@ function rings(t) {
 function duckGain(t) { return 1; }
 const FLASHES = () => [at('start', 0), at('rise', 0), at('rise', 3.6), at('choir', 0)];
 
-window.seek = function (t) {
+window.seek = function (real) {   // real = 음악 파일의 실제 시각(초)
+  const t = real * SPEED;
   drawBg(t);
   fx.clearRect(0, 0, 1920, 1080);
   chartScene(t); problemTiles(t); festivalStones(t); verdictBars(t); choir(t);
@@ -540,6 +558,9 @@ window.seek = function (t) {
   drawLyric(t);
   st.style.opacity = Math.min(cl(t / 0.8 + 0.2), cl((CUES.end - t) / 1.5));
 };
+// 노래 자막에서 칠할 말: 한국어는 형광펜, 짝이 되는 독일어 낱말은 라일락 글자
+const LYRIC_KEYS = ['기쁨', 'Freude', '성소', 'Heiligtum', '마법', 'Zauber', '형제', 'Brüder'];
+const keyed = (s) => LYRIC_KEYS.reduce((x, k) => x.replace(k, '[[' + k + ']]'), s);
 // 왼쪽 아래 자막: 프레이즈 시작 0.3초 전에 들어와 끝나고 0.2초 뒤 사라짐 (0.35초 페이드)
 let lyricIdx = -1;
 function drawLyric(t) {
@@ -547,7 +568,8 @@ function drawLyric(t) {
   const i = LYRICS.findIndex((l) => t >= l.t0 && t < l.t1 + 0.35);
   if (i < 0) { box.style.opacity = 0; return; }
   const l = LYRICS[i];
-  if (i !== lyricIdx) { box.children[0].textContent = l.de; box.children[1].textContent = l.ko; lyricIdx = i; }
+  if (i !== lyricIdx) { fillHL(box.children[0], keyed(l.de)); fillHL(box.children[1], keyed(l.ko)); lyricIdx = i; }
+  mark(box, (t - l.t0 - 0.6) / 0.5);
   box.style.opacity = Math.min(cl((t - l.t0) / 0.35), cl((l.t1 + 0.35 - t) / 0.35));
 }
 if (LYRICS) document.getElementById('credit').className = 'right';
@@ -561,14 +583,14 @@ if (!q.get('capture')) {
   const t0 = performance.now() - (+q.get('t') || 0) * 1000;
   const now = () => audio ? audio.currentTime : (performance.now() - t0) / 1000;
   if (audio) { audio.currentTime = +q.get('t') || 0; addEventListener('click', () => audio.paused ? audio.play() : audio.pause()); }
-  (function f() { const t = now(); if (audio) audio.volume = Math.min(1, duckGain(t)); window.seek(t); requestAnimationFrame(f); })();
+  (function f() { const t = now(); if (audio) audio.volume = Math.min(1, duckGain(t * SPEED)); window.seek(t); requestAnimationFrame(f); })();
   if (q.get('tap')) {
     const box = document.getElementById('tap'); box.style.display = 'block';
     const rec = Object.assign({}, CUES); let idx = 1;
     const show = () => { box.textContent = '클릭 = 재생/정지 · 스페이스 = 지금 시각을 [' + (ORDER[idx] || '끝') + '] 큐로 기록 · ←/→ 5초 이동\n'
       + '다 되면 아래를 data/journey_cues.js 에 붙여 넣기\n\nwindow.JOURNEY_CUES = ' + JSON.stringify(rec, null, 1) + ';'; };
     addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && idx < ORDER.length) { rec[ORDER[idx]] = Math.round(now() * 10) / 10; idx++; show(); e.preventDefault(); }
+      if (e.code === 'Space' && idx < ORDER.length) { rec[ORDER[idx]] = Math.round(now() * SPEED * 10) / 10; idx++; show(); e.preventDefault(); }
       if (audio && e.code === 'ArrowRight') audio.currentTime += 5;
       if (audio && e.code === 'ArrowLeft') audio.currentTime = Math.max(0, audio.currentTime - 5);
     });
