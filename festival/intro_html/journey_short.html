@@ -50,21 +50,21 @@ canvas{position:absolute;left:0;top:0}
 <div id="flash"></div></div>
 <div id="tap"></div>
 <script>
-// 2026-12 오목 AI 발자취 영상 · 1분 버전 + 황혼 (환희의 송가 121인 합창 + 반주, 0.85배속, 약 1분 37초). 긴 버전은 journey.html.
-// 구조: 반주 전주(제목) → 노래 프레이즈(약 6.7초, 1분 144박)마다 장면 하나 — 시작 · 성장 · 벽 · 반전과 축제 · 검증 · 합창
+// 2026-12 오목 AI 발자취 영상 (환희의 송가 121인 합창 + 반주, 1분 144박을 0.85배속, 약 2분 28초). 긴 버전은 journey.html.
+// 구조: 전주(제목) → 노래 프레이즈마다 장면 하나, 글이 많은 장면은 두 프레이즈 — 시작 · 벽 · 반전 · 축제 · 검증 · 합창
 //       → 황혼 네 장면(질문 · 채점 고리 · 착각과 다시 시작 · 260과 유보) → 마무리.
-//       황혼 자리는 다시 녹음하지 않고 마지막 "B → A3" 한 쌍을 두 번 더 이어 붙여 만든다 (choir/tools/twilight_extend.py).
-// 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --short 가 만들고 twilight_extend.py 가 늘림). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
+// 읽는 속도: 한 장면에 새로 읽을 글이 초당 6자 안팎, 나온 글은 장면이 끝날 때까지 남겨 둔다 (글을 늘리면 장면도 늘릴 것).
+// 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --long 이 만듦). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
 // 배속: 큐 · 자막 · 장면 시각은 모두 원래 빠르기(1분 144박) 기준이고, 아래 SPEED 가 화면 전체를 한꺼번에 느리게 한다.
 //       음악도 같은 배속으로 늘린 파일을 써야 맞는다 (choir/tools/slow_down.py --speed 0.85).
 // 강조: 글자 안의 [[키워드]] 는 라일락색이 된다. 한 화면에 한두 개만.
-// 사용: journey_short.html?audio=../ode_to_joy_121_clear_twilight_x085.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)   ?speed=1 (원래 빠르기)
+// 사용: journey_short.html?audio=../ode_to_joy_121_long_x085.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)   ?speed=1 (원래 빠르기)
 // 글자 크기 원칙: 제목 60~90px · 본문 40~52px · 보조 설명 34px 이상 · 한 화면에 글 3~4줄 이하
 const q = new URLSearchParams(location.search);
 const ACC = '#F0A050', LILAC = '#C7B2E8', SUB = 'color:#e2e2e2', MUTE = 'color:#c4c4c4';
-const ORDER = ['intro', 'start', 'wall', 'rise', 'verdict', 'choir', 'dusk', 'loop', 'illusion', 'proof', 'outro', 'end'];
-const DEFAULT_CUES = { intro: 0, start: 16.0, wall: 24.8, rise: 33.5, verdict: 43.2, choir: 51.9,
-                       dusk: 58.6, loop: 65.3, illusion: 72.0, proof: 78.7, outro: 84.8, end: 93.0 };   // 설계 길이 (실제가 짧으면 비율대로 당겨짐)
+const ORDER = ['intro', 'start', 'wall', 'rise', 'fest', 'verdict', 'choir', 'dusk', 'loop', 'illusion', 'proof', 'outro', 'end'];
+const DEFAULT_CUES = { intro: 0, start: 13.73, wall: 20.4, rise: 27.37, fest: 37.07, verdict: 43.73, choir: 57.07,
+                       dusk: 64.03, loop: 77.37, illusion: 93.73, proof: 107.07, outro: 117.37, end: 125.56 };   // 설계 길이 = 실제 길이 (다른 곡이 더 짧으면 비율대로 당겨짐)
 const DESIGN = {}; ORDER.slice(0, -1).forEach((k, i) => DESIGN[k] = DEFAULT_CUES[ORDER[i + 1]] - DEFAULT_CUES[k]);
 const CUES = Object.assign({}, DEFAULT_CUES, window.JOURNEY_CUES || {});
 const SPEED = +q.get('speed') || 0.85;   // 화면 시각 = 실제 시각 × SPEED
@@ -78,7 +78,7 @@ const SONG = Object.assign({
   // [성부, 색, 인원] → 돌을 성부별로 칠함 (choir/chimera_choir.py --voices 121 의 나눔과 같게, 11×11 판을 가득 채움)
   parts: [['여성 고음', '#F2A7C3', 34], ['여성 저음', '#C7B2E8', 31], ['남성 고음', '#8EC5F0', 27], ['남성 저음', '#9AD6A8', 29]],
   choirLine: '[[121명의 합창단]]을 만들었다',
-  techLine: '남녀노소의 몸을 하나씩 [[물리 시뮬레이션]](CHIMERA) · 어른 89 · 청소년 15 · 어린이 17',
+  techLine: '남녀노소의 몸을 하나씩 [[물리 시뮬레이션]]',
   credits: { intro: 'Music: L. v. Beethoven, 교향곡 9번 「환희의 송가」 · Text: F. Schiller, An die Freude',
              outro: 'Choir: CHIMERA vocal synth (J. Hodge, MIT) · 121 voices · 편곡 · 반주 · 믹스: omok-ai' },
 }, window.JOURNEY_SONG || {});
@@ -96,75 +96,74 @@ const inScene = (k, t) => t >= sceneStart(k) && t < sceneEnd(k);
 // [장면, 시작, 끝(null=장면 끝), 글자, top, size, font, style, fx]    fx: rise | drop | zoom | left | blur | type
 const B = 'font-weight:700';
 const S = [
-  // 반주 전주(약 8.5초): 제목
-  ['intro', 0.5, 7.4, '오목 AI의 발자취', 390, 104, 'serif', B, 'zoom'],
-  ['intro', 1.6, 7.4, '고등학생 한 명과 [[노트북 한 대]]의 넉 달', 545, 46, 'serif', SUB, 'rise'],
-  // 노래 시작
-  ['intro', 8.1, 11.2, '2016. 3. 13.', 360, 46, 'serif', MUTE, 'blur'],
-  ['intro', 8.5, 11.2, '[[알파고]]의 착수를 보며 자란 아이가 있었다.', 440, 58, 'serif', '', 'blur'],
-  ['intro', 11.5, null, '10년 뒤, 고등학생이 된 그 아이는', 330, 48, 'serif', SUB, 'rise'],
-  ['intro', 12.0, null, '노트북 한 대로 [[오목 AI]]를 만들기 시작했다', 410, 64, 'serif', B, 'zoom'],
-  ['intro', 12.8, null, 'GTX 1050 (4 GB) · 연구비 0원 · [[사람의 기보 없이]]', 540, 40, 'sans', SUB, 'rise'],
+  // 전주: 제목 → 알파고 → (합창이 들어오는 7.7초) 오목 AI
+  ['intro', 0.1, 3.7, '오목 AI의 발자취', 390, 104, 'serif', B, 'zoom'],
+  ['intro', 0.3, 3.7, '고등학생과 [[노트북 한 대]]의 넉 달', 545, 46, 'serif', SUB, 'rise'],
+  ['intro', 3.85, 7.95, '2016. 3. 13.', 360, 46, 'serif', MUTE, 'blur'],
+  ['intro', 3.9, 7.95, '[[알파고]]를 보며 자란 아이가 있었다', 440, 64, 'serif', '', 'blur'],
+  ['intro', 8.1, null, '10년 뒤, 그 아이는', 330, 50, 'serif', SUB, 'rise'],
+  ['intro', 8.2, null, '[[오목 AI]]를 만들기 시작했다', 410, 78, 'serif', B, 'zoom'],
+  ['intro', 9.2, null, '연구비 0원 · 사람의 기보 없이', 560, 46, 'sans', SUB, 'rise'],
 
-  ['start', 0.2, null, '실력이 오르기 시작했다', 100, 60, 'serif', B, 'drop'],
-  ['start', 5.4, null, '첫 졸업 모델 [["여명"]]', 200, 70, 'serif', B, 'zoom'],
-  ['start', 6.2, null, '2026. 9. 29. · 시작 45일째', 905, 40, 'sans', 'color:' + ACC, 'rise'],
+  ['start', 0.1, null, '실력이 오르기 시작했다', 100, 60, 'serif', B, 'drop'],
+  ['start', 2.2, null, '첫 졸업 모델 [["여명"]]', 200, 70, 'serif', B, 'zoom'],
+  ['start', 2.5, null, '9. 29. · 시작 45일째', 905, 42, 'sans', 'color:' + ACC, 'rise'],
 
-  ['wall', 0.2, 3.7, '그리고, [[벽]]', 100, 64, 'serif', B, 'drop'],
-  ['wall', 1.4, 3.7, '200 에폭을 넘겨도 [[3,000~4,000에서 멈췄다]]', 905, 40, 'sans', '', 'rise'],
+  ['wall', 0.1, 2.9, '그리고, [[벽]]', 100, 72, 'serif', B, 'drop'],
+  ['wall', 0.5, 2.9, '더는 [[오르지 않았다]]', 905, 50, 'sans', '', 'rise'],
 
   // 간주 2마디(합창 쉼, 반주만) = '생각을 뒤집었다' → 3.6초에 합창이 큰 프레이즈로 다시 들어오며 '15 / 18 통과'
-  ['rise', 0.2, 5.2, '생각을 [[뒤집었다]]', 150, 96, 'serif', B, 'flip'],
-  ['rise', 1.2, 5.2, '판단력을 끈 나를 연습 상대로 → [[메기 학습법]]', 290, 48, 'sans', SUB, 'rise'],
-  ['rise', 2.4, 5.2, '최고난도 문제 18개', 450, 34, 'sans', MUTE, 'rise'],
-  ['rise', 3.6, 5.2, '약 70시간 만에 [[15 / 18]] 통과', 690, 64, 'serif', B, 'zoom'],
-  ['rise', 5.4, null, '2026. 10. 28. 학교 축제', 230, 60, 'serif', B, 'zoom'],
-  ['rise', 5.7, null, '관람객 대국 [[연승]]', 340, 96, 'serif', B, 'zoom'],
-  ['rise', 7.0, null, '그런데, 선생님께는 [[졌다]]', 720, 50, 'serif', B, 'rise'],
+  ['rise', 0.2, null, '생각을 [[뒤집었다]]', 150, 96, 'serif', B, 'flip'],
+  ['rise', 0.9, null, '판단력을 끈 나를 연습 상대로 → [[메기 학습법]]', 290, 50, 'sans', SUB, 'rise'],
+  ['rise', 2.7, null, '최고난도 문제 18개', 446, 40, 'sans', MUTE, 'rise'],
+  ['rise', 3.6, null, '약 70시간 만에 [[15 / 18]] 통과', 690, 68, 'serif', B, 'zoom'],
 
-  ['verdict', 0.2, null, '그런데, 정말 [[메기]] 덕분이었을까?', 110, 52, 'serif', B, 'type'],
-  ['verdict', 5.0, null, '현재 테스트한 규모에서는, [[효과 없음]].', 830, 58, 'serif', B, 'zoom'],
-  ['verdict', 6.1, null, '기대와 다른 결과도, [[그대로 적었다]].', 920, 38, 'sans', SUB, 'rise'],
+  ['fest', 0.1, null, '10. 28. 학교 축제', 190, 60, 'serif', B, 'zoom'],
+  ['fest', 0.4, null, '관람객 대국 [[연승]]', 310, 100, 'serif', B, 'zoom'],
+  ['fest', 2.7, null, '그런데, 선생님께는 [[졌다]]', 720, 60, 'serif', B, 'rise'],
 
-  ['choir', 0.2, null, '그리고, 같은 노트북으로', 110, 50, 'serif', SUB, 'rise'],
-  ['choir', 0.8, null, SONG.choirLine, 190, 76, 'serif', B, 'zoom'],
-  ['choir', 1.6, null, SONG.techLine, 290, 34, 'sans', MUTE, 'rise'],
+  ['verdict', 0.1, null, '그런데, 정말 [[메기]] 덕분이었을까?', 100, 60, 'serif', B, 'type'],
+  ['verdict', 6.9, null, '현재 테스트한 규모에서는, [[효과 없음]].', 740, 60, 'serif', B, 'zoom'],
+  ['verdict', 9.3, null, '기대와 다른 결과도, [[그대로 적었다]].', 836, 44, 'sans', SUB, 'rise'],
+
+  ['choir', 0.1, null, '같은 노트북으로', 110, 50, 'serif', SUB, 'rise'],
+  ['choir', 0.3, null, SONG.choirLine, 180, 80, 'serif', B, 'zoom'],
+  ['choir', 1.2, null, SONG.techLine, 288, 40, 'sans', SUB, 'rise'],
 
   // 황혼 (2026. 12. 13.~): 인수인계 문서의 확인된 숫자 · 표현만 씀 ("증명 완료/해결", "17.5% 완료", "황혼 덕분에 260개" 같은 말은 쓰지 않음)
-  ['dusk', 0.2, null, '12. 13. 세 번째 모델', 112, 40, 'sans', 'color:' + ACC, 'rise'],
-  ['dusk', 0.4, null, '두는 AI에서, [[증명을 돕는 AI]]로', 170, 70, 'serif', B, 'zoom'],
-  ['dusk', 3.2, null, '11×11 오목, 흑은 [[반드시]] 이길까?', 600, 64, 'serif', B, 'zoom'],
-  ['dusk', 4.0, null, '15×15는 흑 필승으로 증명됨 · 11×11은 공개된 답을 찾지 못했다', 700, 36, 'sans', MUTE, 'rise'],
+  ['dusk', 0.2, null, '두는 AI에서, [[증명을 돕는 AI]]로', 130, 76, 'serif', B, 'zoom'],
+  ['dusk', 6.4, null, '11×11 오목, 흑은 [[반드시]] 이길까?', 590, 68, 'serif', B, 'zoom'],
+  ['dusk', 8.6, null, '아직, 공개된 답을 찾지 못했다', 706, 46, 'sans', SUB, 'rise'],
 
-  ['loop', 0.2, null, '증명은 믿지 않는다, [[채점한다]]', 100, 66, 'serif', B, 'drop'],
-  ['loop', 3.4, null, '황혼은 증명을 빠르게 할 수는 있어도,', 630, 52, 'serif', B, 'rise'],
-  ['loop', 3.9, null, '[[틀리게 만들 수는 없다]]', 705, 66, 'serif', B, 'zoom'],
+  ['loop', 0.1, null, '증명은 믿지 않는다, [[채점한다]]', 100, 70, 'serif', B, 'drop'],
+  ['loop', 10.3, null, '황혼은 증명을 빠르게 할 수는 있어도,', 640, 54, 'serif', B, 'rise'],     // 새 프레이즈 첫 박
+  ['loop', 11.8, null, '[[틀리게 만들 수는 없다]]', 722, 72, 'serif', B, 'zoom'],
 
-  ['illusion', 0.2, null, '이긴 판만 본 황혼은, [[모든 판을 이긴다]]고 믿었다', 100, 56, 'serif', B, 'drop'],
-  ['illusion', 0.6, 3.1, '첫 황혼 138개 버전 · 판세 판단이 모든 판에서 "흑 필승"', 448, 40, 'sans', SUB, 'rise'],
-  ['illusion', 3.2, null, '12. 13. [[138개를 모두 버리고]], 정오에서 다시', 444, 48, 'serif', B, 'rise'],
-  ['illusion', 3.9, null, '※ 시험 국면에 학습 국면과 이웃한 국면이 섞여, 실제보다 높게 나올 수 있음', 760, 34, 'sans', MUTE, 'rise'],
+  ['illusion', 0.1, null, '이긴 판만 본 황혼은, [[모든 판을 이긴다]]고 믿었다', 100, 58, 'serif', B, 'drop'],
+  ['illusion', 1.6, 5.0, '첫 황혼, 138개 버전', 476, 54, 'serif', B, 'rise'],
+  ['illusion', 5.2, null, '[[모두 버리고]], 정오에서 다시', 250, 72, 'serif', B, 'zoom'],
+  ['illusion', 8.4, null, '※ 비슷한 국면이 섞여, 실제보다 높을 수 있음', 730, 38, 'sans', MUTE, 'rise'],
 
-  ['proof', 0.2, null, '끝내지 못했다. [[채점된 것]]은 남는다', 100, 64, 'serif', B, 'drop'],
-  ['proof', 1.0, null, '엔진끼리 둔 한 판의 갈림길 1,484개 중 [[260개 증명]] · 두 채점기 모두 통과', 392, 38, 'sans', SUB, 'rise'],
-  ['proof', 3.2, null, '포기가 아니라, [[유보]]', 676, 76, 'serif', B, 'zoom'],
+  ['proof', 0.1, null, '끝내지 못했다. [[채점된 것]]은 남는다', 96, 66, 'serif', B, 'drop'],
+  ['proof', 1.4, null, '한 판의 갈림길 1,484개 중 [[증명한 수]]', 386, 46, 'sans', '', 'rise'],
+  ['proof', 7.2, null, '포기가 아니라, [[유보]]', 676, 92, 'serif', B, 'zoom'],      // 마지막 프레이즈 첫 박
 
-  ['outro', 0.4, null, '고2의 여름 끝에서 겨울까지, 노트북 한 대의 기록', 300, 46, 'serif', SUB, 'rise'],
-  ['outro', 1.2, null, '머리는 [[차갑게]], 마음은 [[뜨겁게]].', 400, 86, 'serif', B, 'zoom'],
-  ['outro', 2.6, null, 'github.com/baesunghu/omok-ai', 560, 38, 'sans', SUB, 'rise'],
-  ['outro', 3.3, null, '배성훈 · 2026', 640, 42, 'serif', SUB, 'rise'],
+  ['outro', 0.1, null, '고2의 여름에서 겨울까지, 노트북 한 대의 기록', 300, 48, 'serif', SUB, 'rise'],
+  ['outro', 0.7, null, '머리는 [[차갑게]], 마음은 [[뜨겁게]].', 400, 90, 'serif', B, 'zoom'],
+  ['outro', 2.4, null, 'github.com/baesunghu/omok-ai', 640, 40, 'sans', SUB, 'rise'],
+  ['outro', 2.1, null, '배성훈 · 2026', 560, 44, 'serif', SUB, 'rise'],
 ];
 
 // 손글씨 실험 일기: [장면, 시작, 끝(null=장면 끝), 가운데 x, top, 기울기(도), 날짜, [줄...]]
 // README 내용을 바탕으로 쓴 초안. 자기 말투로 고쳐 쓰면 더 좋다.
 const NOTES = [
-  ['wall', 3.7, null, 960, 300, 1.2, '벽 앞에서', ['200 에폭째. 또 3,000 근처.', '[[포기할까]] 싶다.']],
+  ['wall', 3.0, null, 960, 300, 1.2, '벽 앞에서', ['200 에폭째. 또 제자리.', '[[포기할까]] 싶다.']],
 ];
 
 // 아래 크레딧 (장면, 시작, 끝)
 const CREDITS = [
-  ['intro', 0.8, 7.4, SONG.credits.intro],
-  ['outro', 4.2, 8.0, SONG.credits.outro],
+  ['intro', 0.6, 7.4, SONG.credits.intro],
+  ['outro', 5.2, 8.0, SONG.credits.outro],
 ];
 
 const st = document.getElementById('stage');
@@ -220,7 +219,7 @@ function drawNote(i, t) {
   e.style.transform = `translateY(${(1 - ki) * 50 - (1 - out) * 20}px) rotate(${rot + (1 - ki) * 3}deg)`;
   // 한 줄씩 손으로 쓰듯 왼쪽부터 드러남
   const parts = [e.querySelector('.date'), ...e.querySelectorAll('.ln')];
-  parts.forEach((p, j) => { const r = cl((t - a - 0.3 - j * 0.6) / (0.35 + 0.035 * (p.textContent.length)));
+  parts.forEach((p, j) => { const r = cl((t - a - 0.2 - j * 0.5) / (0.3 + 0.03 * (p.textContent.length)));
     p.style.clipPath = `inset(-10px ${100 - r * 100}% -10px -10px)`; });
 }
 
@@ -248,10 +247,10 @@ const duskTint = (c, t) => { const k = 0.7 * duskness(t); return c.map((v, j) =>
 
 // ---------- 배경: 격자 + 계절 빛 + 낙엽 / 눈 + 가운데 어둡게(가독성) ----------
 const bg = document.getElementById('bg').getContext('2d');
-const CHORUS = ['rise', 'choir', 'outro'];
+const CHORUS = ['rise', 'fest', 'choir', 'outro'];
 function drawBg(t) {
   bg.clearRect(0, 0, 1920, 1080);
-  const dark = inScene('wall', t) && local('wall', t) > 3.6;
+  const dark = inScene('wall', t) && local('wall', t) > 2.8;
   const s = season(t), [r, g, b] = duskTint(tintAt(s), t);
   // 계절 빛: 아래에서 은은하게
   const gr = bg.createRadialGradient(960, 1250, 100, 960, 1250, 1300);
@@ -300,8 +299,8 @@ function stone(x, y, r, p) { fx.beginPath(); fx.arc(x, y, r, 0, 7); fx.fillStyle
 const PTS = [[0, 0], [10, 80], [20, 260], [30, 959], [40, 2100], [50, 3454], [58, 4432], [70, 3600], [85, 4100], [100, 3900]];
 function chartScene(t) {   // start: 올라가는 실력 곡선 → wall: 이어서 평평해짐
   let k, flat = 0, v = 0;
-  if (inScene('start', t)) { const lt = local('start', t); k = cl((lt - 0.6) / 5.0) * 0.5; v = ease((lt - 0.2) / 0.8); }
-  else if (inScene('wall', t)) { const lt = local('wall', t); k = 0.5 + cl(lt / 1.4) * 0.5; flat = cl((lt - 1.3) / 0.7); v = cl((3.7 - lt) / 0.6); }
+  if (inScene('start', t)) { const lt = local('start', t); k = cl((lt - 0.2) / 3.4) * 0.5; v = ease((lt - 0.1) / 0.6); }
+  else if (inScene('wall', t)) { const lt = local('wall', t); k = 0.5 + cl(lt / 1.0) * 0.5; flat = cl((lt - 0.7) / 0.5); v = cl((3.0 - lt) / 0.5); }
   if (!(v > 0)) return;
   const OX = 360, OY = 290, W = 1200, H = 560;
   const X = (d) => OX + 100 + d / 100 * (W - 120), Y = (val) => OY + H - 50 - val / 4800 * (H - 90);
@@ -319,14 +318,14 @@ function chartScene(t) {   // start: 올라가는 실력 곡선 → wall: 이어
   }
   fx.stroke(); fx.shadowBlur = 0;
   fx.beginPath(); fx.arc(px, py, 10 + 4 * amp(t), 0, 7); fx.fillStyle = '#fff'; fx.fill();
-  if (end >= 30) { fx.fillStyle = LILAC; fx.beginPath(); fx.arc(X(30), Y(959), 13, 0, 7); fx.fill(); fx.textAlign = 'left'; fx.font = font(36, 700); fx.fillText('여명 959', X(30) + 24, Y(959) + 44); }
+  if (end >= 30) { fx.fillStyle = LILAC; fx.beginPath(); fx.arc(X(30), Y(959), 13, 0, 7); fx.fill(); fx.textAlign = 'left'; fx.font = font(36, 700); fx.fillText('959', X(30) + 24, Y(959) + 44); }
   if (flat > 0) { fx.globalAlpha = v * flat; fx.fillStyle = 'rgba(240,160,80,0.2)'; fx.fillRect(X(55), Y(4700), X(100) - X(55), Y(3000) - Y(4700));
     fx.setLineDash([12, 10]); fx.strokeStyle = ACC; fx.lineWidth = 3; fx.strokeRect(X(55), Y(4700), X(100) - X(55), Y(3000) - Y(4700)); fx.setLineDash([]);
     fx.fillStyle = ACC; fx.font = font(44, 700); fx.textAlign = 'center'; fx.fillText('벽', (X(55) + X(100)) / 2, Y(4700) - 18); }
   fx.restore();
 }
 
-const FEST = { k: 'rise', x0: 5.4, s0: 6.0, rate: 9, loss: 7.0 };   // 장면, 보이기 시작, 승 돌 시작, 초당 돌 수, 패 돌
+const FEST = { k: 'fest', x0: 0.2, s0: 0.7, rate: 7, loss: 2.7 };   // 장면, 보이기 시작, 승 돌 시작, 초당 돌 수, 패 돌
 function festivalStones(t) {   // 관람객 대국: "승" 돌이 하나씩 놓이고, 마지막에 선생님께 진 "패" 돌
   const F = FEST, v = vis(F.k, t, F.x0); if (v <= 0) return; const lt = local(F.k, t);
   fx.save(); fx.globalAlpha = v; fx.textAlign = 'center'; fx.font = font(30, 700);
@@ -341,7 +340,7 @@ function festivalStones(t) {   // 관람객 대국: "승" 돌이 하나씩 놓�
   fx.restore();
 }
 
-const TILES = { k: 'rise', x0: 2.4, s0: 2.6, rate: 14, end: 5.2, n: 18, pass: 15 };   // 최고난도 문제 18개 중 15개 통과
+const TILES = { k: 'rise', x0: 2.6, s0: 2.8, rate: 14, end: 9.4, n: 18, pass: 15 };   // 최고난도 문제 18개 중 15개 통과
 function problemTiles(t) {
   const F = TILES; if (!inScene(F.k, t)) return; const lt = local(F.k, t);
   const v = Math.min(ease((lt - F.x0) / 0.5), cl((F.end - lt) / 0.6)); if (v <= 0) return;
@@ -359,21 +358,21 @@ function problemTiles(t) {
 }
 
 function verdictBars(t) {
-  const v = vis('verdict', t, 1.6); if (v <= 0) return; const lt = local('verdict', t);
-  const D = [['시드 1', 58.8, '200판'], ['시드 2', 43.0, '150판'], ['시드 3', 44.5, '200판'], ['합계', 49.3, '550판']];
-  const X0 = 600, W = 760, Y0 = 260, R = 120, x = (p) => X0 + (p - 30) / 40 * W;
+  const v = vis('verdict', t, 1.7); if (v <= 0) return; const lt = local('verdict', t);
+  const D = [['1차', 58.8, ''], ['2차', 43.0, ''], ['3차', 44.5, ''], ['합계', 49.3, '  ·  550판']];
+  const X0 = 600, W = 760, Y0 = 272, R = 108, x = (p) => X0 + (p - 30) / 40 * W;
   fx.save(); fx.globalAlpha = v;
   fx.strokeStyle = '#888'; fx.setLineDash([8, 8]); fx.lineWidth = 2; fx.beginPath(); fx.moveTo(x(50), Y0 - 20); fx.lineTo(x(50), Y0 + R * 4 - 40); fx.stroke(); fx.setLineDash([]);
-  fx.fillStyle = '#ccc'; fx.textAlign = 'center'; fx.font = font(30); fx.fillText('50% = 차이 없음', x(50), Y0 - 34);
+  fx.fillStyle = '#ccc'; fx.textAlign = 'center'; fx.font = font(34); fx.fillText('50% = 차이 없음', x(50), Y0 - 34);
   D.forEach(([name, p, g], i) => {
-    const k = ease((lt - 1.8 - i * 0.6) / 0.8); if (k <= 0) return;
+    const k = ease((lt - 2.0 - i * 0.9) / 0.8); if (k <= 0) return;
     const y = Y0 + i * R, total = i === 3;
     fx.fillStyle = total ? LILAC : 'rgba(255,255,255,0.6)';
     const w = (x(p) - x(30)) * k; fx.fillRect(x(30), y, w, 60);
     if (total && k > 0.9) { fx.strokeStyle = '#fff'; fx.lineWidth = 3; fx.beginPath(); fx.moveTo(x(46), y + 30); fx.lineTo(x(53), y + 30);
       fx.moveTo(x(46), y + 12); fx.lineTo(x(46), y + 48); fx.moveTo(x(53), y + 12); fx.lineTo(x(53), y + 48); fx.stroke(); }
-    fx.textAlign = 'right'; fx.fillStyle = total ? '#fff' : '#ddd'; fx.font = font(36, total ? 700 : 400); fx.fillText(name, x(30) - 24, y + 44);
-    fx.textAlign = 'left'; fx.fillText(`${(p * k).toFixed(1)}%  ·  ${g}`, Math.max(x(30) + w, total ? x(53) : 0) + 22, y + 44);
+    fx.textAlign = 'right'; fx.fillStyle = total ? '#fff' : '#ddd'; fx.font = font(42, total ? 700 : 400); fx.fillText(name, x(30) - 24, y + 44);
+    fx.textAlign = 'left'; fx.fillText(`${(p * k).toFixed(1)}%${g}`, Math.max(x(30) + w, x(total ? 53 : 50)) + 22, y + 44);   // 숫자는 50% 점선 오른쪽에
   });
   fx.restore();
 }
@@ -389,9 +388,9 @@ function choir(t) {
   const a = amp(t);
   fx.save(); fx.globalAlpha = v;
   drawBoardBase(X0, Y0, C, N);
-  const shown = Math.min(V, Math.floor(cl((lt - 0.4) / 3) * V));
+  const shown = Math.min(V, Math.floor(cl((lt - 0.3) / 2) * V));
   for (let i = 0; i < shown; i++) {
-    const [r, c] = SEATS[i], born = 0.4 + i * 3 / V, pop = ease((lt - born) / 0.4);
+    const [r, c] = SEATS[i], born = 0.3 + i * 2 / V, pop = ease((lt - born) / 0.4);
     const breath = 1 + 0.12 * a * Math.sin(t * 6 + i * 0.7) + 0.1 * a;
     const x = X0 + c * C, y = Y0 + r * C;
     fx.beginPath(); fx.arc(x, y, (C / 2) * breath * pop + 10 * a, 0, 7);
@@ -403,10 +402,10 @@ function choir(t) {
   }
   fx.textAlign = 'left'; fx.fillStyle = LILAC; fx.font = font(48, 700);
   fx.fillText(`${shown} / ${V}`, X0 + 10 * C + 70, Y0 + 5 * C + 16);
-  if (SONG.parts) { fx.font = font(32, 700);           // 성부 범례 (왼쪽)
-    SONG.parts.forEach(([nm, col], j) => { const yy = Y0 + 3 * C + j * 62, xx = X0 - 300;
+  if (SONG.parts) { fx.font = font(38, 700);           // 성부 범례 (왼쪽)
+    SONG.parts.forEach(([nm, col], j) => { const yy = Y0 + 3 * C + j * 62, xx = X0 - 290;
       fx.globalAlpha = v * ease((lt - 0.8 - j * 0.25) / 0.5); fx.fillStyle = col; fx.beginPath(); fx.arc(xx, yy - 11, 17, 0, 7); fx.fill();
-      fx.fillStyle = '#eee'; fx.fillText(`${nm} ${SONG.parts[j][2] || V / SONG.parts.length}`, xx + 32, yy); }); }
+      fx.fillStyle = '#eee'; fx.fillText(nm, xx + 34, yy); }); }
   fx.restore();
 }
 
@@ -417,71 +416,70 @@ function arrowR(x0, y, x1, col) { fx.strokeStyle = col; fx.fillStyle = col; fx.l
 const DUSK_FILL = 'rgba(240,160,80,0.16)', BOX_FILL = 'rgba(20,20,24,0.72)', BOX_LINE = 'rgba(255,255,255,0.32)';
 
 function duskChips(t) {   // 여명 → 정오 → 황혼 (발표 슬라이드 "두는 AI에서, 증명을 돕는 AI로")
-  const v = vis('dusk', t, 0.9); if (v <= 0) return; const lt = local('dusk', t);
-  const M = [['9. 29.', '여명', '첫 졸업 모델'], ['10. 25.', '정오', '백지에서 사흘, 15 / 18'], ['12. 13.', '황혼', '정오 + 증명 데이터']];
+  const v = vis('dusk', t, 0.8); if (v <= 0) return; const lt = local('dusk', t);
+  const M = [['여명', '첫 졸업 모델'], ['정오', '15 / 18 통과'], ['황혼', '정오 + 증명 데이터']];
   const W = 420, H = 172, G = 110, X0 = 960 - (3 * W + 2 * G) / 2, Y = 300;
   fx.save(); fx.textAlign = 'center';
-  M.forEach(([d, nm, sub], i) => {
-    const k = ease((lt - 1.0 - i * 0.45) / 0.6); if (k <= 0) return;
+  M.forEach(([nm, sub], i) => {
+    const k = ease((lt - 0.9 - i * 1.3) / 0.6); if (k <= 0) return;
     const x = X0 + i * (W + G), y = Y + (1 - k) * 30, last = i === 2;
     fx.globalAlpha = v * k;
     if (i > 0) arrowR(x - G + 20, Y + H / 2, x - 20, last ? ACC : '#666');
     rbox(x, y, W, H, last ? DUSK_FILL : BOX_FILL, last ? ACC : BOX_LINE);
-    fx.fillStyle = last ? ACC : '#bbb'; fx.font = font(30); fx.fillText(d, x + W / 2, y + 48);
-    fx.fillStyle = '#fff'; fx.font = font(52, 700); fx.fillText(nm, x + W / 2, y + 110);
-    fx.fillStyle = '#ddd'; fx.font = font(30); fx.fillText(sub, x + W / 2, y + 152);
+    fx.fillStyle = '#fff'; fx.font = font(60, 700); fx.fillText(nm, x + W / 2, y + 82);
+    fx.fillStyle = last ? '#f3d3ae' : '#ddd'; fx.font = font(40); fx.fillText(sub, x + W / 2, y + 144);
   });
   fx.restore();
 }
 
 function proofLoop(t) {   // 직감(황혼) → 탐색(증명기) → 검산(채점기 2개) → 통과한 증명서로 다시 공부
   const v = vis('loop', t, 0.6); if (v <= 0) return; const lt = local('loop', t);
-  const M = [['황혼 = 직감', '어느 흑 수부터 볼지,', '백이 어디로 버틸지 고른다'],
-             ['증명기 = 탐색', '백이 막는 모든 방법을', '끝까지 둬 보고 증명서로'],
-             ['채점기 2개 = 검산', 'C와 Python 채점기가', '증명서를 따로 다시 채점']];
-  const W = 500, H = 200, G = 80, X0 = 960 - (3 * W + 2 * G) / 2, Y = 214, cx = (i) => X0 + i * (W + G) + W / 2;
+  const M = [['황혼 = 직감', '어디부터 볼지 고른다'],
+             ['증명기 = 탐색', '모든 방어를 끝까지 둔다'],
+             ['채점기 2개 = 검산', '따로따로 다시 채점한다']];
+  const W = 500, H = 190, G = 80, X0 = 960 - (3 * W + 2 * G) / 2, Y = 236, cx = (i) => X0 + i * (W + G) + W / 2;
   fx.save(); fx.textAlign = 'center';
-  M.forEach(([ttl, s1, s2], i) => {
-    const k = ease((lt - 0.7 - i * 0.6) / 0.6); if (k <= 0) return;
+  M.forEach(([ttl, s1], i) => {
+    const k = ease((lt - 1.2 - i * 1.9) / 0.6); if (k <= 0) return;
     const x = X0 + i * (W + G), y = Y + (1 - k) * 30;
     fx.globalAlpha = v * k;
     if (i > 0) arrowR(x - G + 12, Y + H / 2, x - 12, ACC);
     rbox(x, y, W, H, i === 0 ? DUSK_FILL : BOX_FILL, i === 0 ? ACC : BOX_LINE);
-    fx.fillStyle = '#fff'; fx.font = font(44, 700); fx.fillText(ttl, x + W / 2, y + 70);
-    fx.fillStyle = '#ddd'; fx.font = font(32); fx.fillText(s1, x + W / 2, y + 124); fx.fillText(s2, x + W / 2, y + 166);
+    fx.fillStyle = '#fff'; fx.font = font(50, 700); fx.fillText(ttl, x + W / 2, y + 80);
+    fx.fillStyle = '#ddd'; fx.font = font(40); fx.fillText(s1, x + W / 2, y + 144);
   });
-  const kl = ease((lt - 2.6) / 0.7);   // 되돌아오는 고리
+  const kl = ease((lt - 7.0) / 0.8);   // 되돌아오는 고리
   if (kl > 0) {
     const yb = Y + H, yl = yb + 46, x3 = cx(2), x1 = cx(0), xe = x3 + (x1 - x3) * kl;
     fx.globalAlpha = v * Math.min(1, kl * 2); fx.strokeStyle = ACC; fx.fillStyle = ACC; fx.lineWidth = 6;
     fx.beginPath(); fx.moveTo(x3, yb + 6); fx.lineTo(x3, yl); fx.lineTo(xe, yl); if (kl >= 1) fx.lineTo(x1, yb + 30); fx.stroke();
     if (kl >= 1) { fx.beginPath(); fx.moveTo(x1, yb + 6); fx.lineTo(x1 - 17, yb + 34); fx.lineTo(x1 + 17, yb + 34); fx.closePath(); fx.fill(); }
-    fx.fillStyle = '#eee'; fx.font = font(34); fx.fillText('채점을 통과한 증명서로, 황혼이 다시 공부한다', 960, yl + 56);
+    fx.fillStyle = '#eee'; fx.font = font(42); fx.fillText('통과한 증명서로 황혼이 다시 공부한다', 960, yl + 62);
   }
   fx.restore();
 }
 
 function illusion(t) {   // 첫 황혼 138개 → 전부 버림 → 같은 시험 문제에서 흑 위협 수 맞히기 정오 42% → 황혼 80%
   const v = vis('illusion', t, 0.4); if (v <= 0) return; const lt = local('illusion', t);
-  const N = 138, C = 23, S_ = 26, G_ = 10, x0 = 960 - (C * S_ + (C - 1) * G_) / 2, y0 = 196;
+  const N = 138, C = 23, S_ = 26, G_ = 10, x0 = 960 - (C * S_ + (C - 1) * G_) / 2, y0 = 226;
   fx.save();
   for (let i = 0; i < N; i++) {
-    const k = ease((lt - 0.5 - i * 0.8 / N) / 0.25); if (k <= 0) continue;
-    const die = cl((lt - 2.6 - rnd(i + 900) * 0.6) / 0.6);           // 하나씩 꺼지며 떨어짐 (버림)
+    const k = ease((lt - 0.5 - i * 1.0 / N) / 0.25); if (k <= 0) continue;
+    const die = cl((lt - 4.3 - rnd(i + 900) * 0.6) / 0.6);           // 하나씩 꺼지며 떨어짐 (버림)
     const r = Math.floor(i / C), c = i % C;
     fx.globalAlpha = v * k * (1 - die); fx.fillStyle = die > 0 ? '#777' : ACC;
     fx.fillRect(x0 + c * (S_ + G_), y0 + r * (S_ + G_) + die * die * 140, S_, S_);
   }
-  const kb = ease((lt - 3.5) / 0.9);
+  const kb = ease((lt - 7.0) / 1.0);
   if (kb > 0) {
     const L = 640, W = 820, bar = (y, p, col, nm) => {
-      fx.fillStyle = 'rgba(255,255,255,0.08)'; fx.fillRect(L, y, W, 52);
-      fx.fillStyle = col; fx.fillRect(L, y, W * p / 100 * kb, 52);
-      fx.textAlign = 'right'; fx.fillStyle = '#eee'; fx.font = font(38, 700); fx.fillText(nm, L - 28, y + 40);
-      fx.textAlign = 'left'; fx.fillStyle = col === ACC ? ACC : '#ddd'; fx.font = font(44, 700); fx.fillText(`${Math.round(p * kb)}%`, L + W * p / 100 * kb + 22, y + 42); };
+      fx.fillStyle = 'rgba(255,255,255,0.08)'; fx.fillRect(L, y, W, 74);
+      fx.fillStyle = col; fx.fillRect(L, y, W * p / 100 * kb, 74);
+      fx.textAlign = 'right'; fx.fillStyle = '#eee'; fx.font = font(50, 700); fx.fillText(nm, L - 30, y + 55);
+      fx.textAlign = 'left'; fx.fillStyle = col === ACC ? ACC : '#ddd'; fx.font = font(56, 700); fx.fillText(`${Math.round(p * kb)}%`, L + W * p / 100 * kb + 24, y + 57); };
     fx.globalAlpha = v * Math.min(1, kb * 2);
-    fx.textAlign = 'center'; fx.fillStyle = '#ccc'; fx.font = font(32); fx.fillText('같은 시험 문제에서 · 흑의 위협 수 맞히기', 960, 566);
-    bar(590, 42, 'rgba(255,255,255,0.55)', '정오'); bar(662, 80, ACC, '황혼');
+    fx.textAlign = 'center'; fx.fillStyle = '#ddd'; fx.font = font(42); fx.fillText('흑의 위협 수 맞히기', 960, 456);
+    bar(500, 42, 'rgba(255,255,255,0.55)', '정오'); bar(602, 80, ACC, '황혼');
   }
   fx.restore();
 }
@@ -491,23 +489,23 @@ function proofMap(t) {   // 260 (두 채점기 통과) · 갈림길 1,484 = 260 
   fx.save(); fx.textAlign = 'center';
   fx.globalAlpha = v * cl((lt - 0.5) / 0.3);
   fx.fillStyle = ACC; fx.font = `300 168px 'Noto Sans KR'`; fx.fillText(String(Math.round(260 * ease((lt - 0.6) / 1.2))), 960, 362);
-  const kb = ease((lt - 1.6) / 1.0);
+  const kb = ease((lt - 2.6) / 1.0);
   if (kb > 0) {
     const X0 = 260, W = 1400, Y = 470, H = 46;
-    const seg = [[260, ACC, '증명됨 260'], [1053, '#8a919a', '엔진은 흑 승을 봄, 증명서는 아직 1,053'], [171, '#4c535c', '흑 우세 판단만 171']];
+    const seg = [[260, ACC, '증명됨'], [1053, '#8a919a', '엔진 판단만 흑 승 1,053'], [171, '#4c535c', '흑 우세 171']];
     fx.globalAlpha = v * Math.min(1, kb * 2);
     fx.fillStyle = 'rgba(255,255,255,0.06)'; fx.fillRect(X0, Y, W, H);
     let x = X0; seg.forEach(([n, col]) => { const w = n / 1484 * W * kb; fx.fillStyle = col; fx.fillRect(x, Y, w, H); x += w; });
-    fx.font = font(30); fx.textAlign = 'left';
-    const gap = 54, ws = seg.map(([, , s]) => 34 + fx.measureText(s).width), tot = ws.reduce((p, q) => p + q, 0) + gap * 2;
+    fx.font = font(38); fx.textAlign = 'left';
+    const gap = 60, ws = seg.map(([, , s]) => 44 + fx.measureText(s).width), tot = ws.reduce((p, q) => p + q, 0) + gap * 2;
     let lx = 960 - tot / 2;
-    seg.forEach(([, col, s], i) => { fx.fillStyle = col; fx.fillRect(lx, Y + 84, 24, 24); fx.fillStyle = '#ddd'; fx.fillText(s, lx + 34, Y + 106); lx += ws[i] + gap; });
+    seg.forEach(([, col, s], i) => { fx.fillStyle = col; fx.fillRect(lx, Y + 84, 30, 30); fx.fillStyle = '#e4e4e4'; fx.fillText(s, lx + 44, Y + 113); lx += ws[i] + gap; });
   }
   fx.restore();
 }
 
 // 아래쪽 발자취 타임라인 + 계절
-const MILESTONES = [['8.15', '시작', 'intro'], ['9.29', '여명', 'start'], ['10.28', '축제', 'rise'], ['11.11', '검증', 'verdict'], ['12', '합창', 'choir'], ['12.13', '황혼', 'dusk']];
+const MILESTONES = [['8.15', '시작', 'intro'], ['9.29', '여명', 'start'], ['10.28', '축제', 'fest'], ['11.11', '검증', 'verdict'], ['12', '합창', 'choir'], ['12.13', '황혼', 'dusk']];
 function timeline(t) {
   if (t < CUES.start || t > CUES.outro + 0.7) return;
   const v = Math.min(cl((t - CUES.start) / 1), cl((CUES.outro + 0.7 - t) / 0.7));
@@ -528,8 +526,8 @@ function timeline(t) {
 }
 
 function rings(t) {
-  [at('rise', 0.2), at('rise', 3.6), at('rise', 5.7), at('rise', 7.0), at('verdict', 5.0), at('choir', 0.8),
-   at('dusk', 0.4), at('loop', 3.9), at('proof', 3.2), at('outro', 1.2)].forEach((a) => {
+  [at('rise', 0.2), at('rise', 3.6), at('fest', 0.6), at('fest', 2.7), at('verdict', 6.9), at('choir', 0.6),
+   at('dusk', 6.4), at('loop', 11.8), at('illusion', 5.2), at('proof', 7.2), at('outro', 0.7)].forEach((a) => {
     const d = t - a; if (d < 0 || d > 1.4) return;
     fx.save(); fx.strokeStyle = `rgba(199,178,232,${0.6 * (1 - d / 1.4)})`; fx.lineWidth = 6;
     fx.beginPath(); fx.arc(960, 540, 120 + d * 900, 0, 7); fx.stroke(); fx.restore(); });
