@@ -26,14 +26,12 @@ canvas{position:absolute;left:0;top:0}
 .note .ln{white-space:nowrap}
 .note::before{content:'';position:absolute;left:50%;top:-16px;width:150px;height:34px;margin-left:-75px;
       background:rgba(240,230,190,.75);transform:rotate(-2deg);box-shadow:0 2px 6px rgba(0,0,0,.25)}
-/* 중요 키워드: 라일락 글자 + 왼쪽에서 오른쪽으로 그어지는 형광펜 (--h = 0~100%, seek 가 정함) */
-.hl{color:#D3C1F2;padding:0 .1em;margin:0 -.1em;border-radius:.12em;
-    background:linear-gradient(rgba(178,140,245,.55),rgba(178,140,245,.55)) no-repeat 0 92%/var(--h,0%) 26%}
-.note .hl{color:inherit;background-image:linear-gradient(rgba(178,140,240,.62),rgba(178,140,240,.62));background-size:var(--h,0%) 62%;background-position:0 62%}
+/* 중요 키워드: 글자색만 라일락 (공책 위에서는 종이색에 묻히지 않게 더 진한 라일락) */
+.hl{color:#C9A8FA}
+.note .hl{color:#8A5BD6}
 /* 노래 자막: 왼쪽 아래 (data/journey_lyrics.js 가 있을 때만) */
 #lyric{position:absolute;left:72px;bottom:46px;width:1120px;opacity:0;text-shadow:0 0 16px #000,0 2px 5px #000}
 #lyric .de{font:italic 30px/1.35 'Noto Serif KR',serif;color:#d4d4d4}
-#lyric .de .hl{background:none}
 #lyric .ko{font:700 38px/1.4 'Noto Sans KR',sans-serif;color:#fff;margin-top:4px}
 #credit.right{left:auto;right:72px;width:auto;text-align:right;top:auto;bottom:118px;font-size:24px}
 #tap{position:fixed;right:10px;top:10px;width:520px;max-height:90vh;overflow:auto;background:rgba(20,20,20,.92);color:#ddd;
@@ -59,7 +57,7 @@ canvas{position:absolute;left:0;top:0}
 // 큐 시각은 data/journey_short_cues.js (choir/chimera_choir.py --short 가 만들고 twilight_extend.py 가 늘림). 장면 안 글자 시각은 "장면 시작으로부터 몇 초".
 // 배속: 큐 · 자막 · 장면 시각은 모두 원래 빠르기(1분 144박) 기준이고, 아래 SPEED 가 화면 전체를 한꺼번에 느리게 한다.
 //       음악도 같은 배속으로 늘린 파일을 써야 맞는다 (choir/tools/slow_down.py --speed 0.85).
-// 강조: 글자 안의 [[키워드]] 는 라일락 형광펜으로 칠해진다. 한 화면에 한두 개만.
+// 강조: 글자 안의 [[키워드]] 는 라일락색이 된다. 한 화면에 한두 개만.
 // 사용: journey_short.html?audio=../ode_to_joy_121_clear_twilight_x085.wav  (미리보기, 클릭하면 재생)   ?capture=1 (렌더링용)   ?speed=1 (원래 빠르기)
 // 글자 크기 원칙: 제목 60~90px · 본문 40~52px · 보조 설명 34px 이상 · 한 화면에 글 3~4줄 이하
 const q = new URLSearchParams(location.search);
@@ -174,10 +172,9 @@ const cl = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
 // 자막이 있으면 화면 아래쪽 글자를 조금 올려 왼쪽 아래 자막 자리(y 930~)를 비운다
 const LIFT = { 790: 740, 856: 800, 922: 860, 905: 850, 830: 775, 920: 865 };
-// "[[키워드]]" 를 형광펜 조각으로 나눔. 조각마다 span 하나 (타자 효과는 조각별로 글자 수만큼만 채움)
+// "[[키워드]]" 를 조각으로 나눔. 조각마다 span 하나 (타자 효과는 조각별로 글자 수만큼만 채움)
 const split = (s) => s.split(/(\[\[.+?\]\])/).filter(Boolean).map((p) => p.startsWith('[[') ? [p.slice(2, -2), true] : [p, false]);
 function fillHL(e, s) { e.textContent = ''; split(s).forEach(([p, hl]) => { const x = document.createElement('span'); if (hl) x.className = 'hl'; x.textContent = p; e.appendChild(x); }); }
-const mark = (e, x) => e.style.setProperty('--h', (100 * (1 - Math.pow(1 - cl(x), 2))).toFixed(2) + '%');   // 형광펜이 그어진 정도
 const els = S.map(([, , , txt, top, size, font, ex]) => {
   if (LYRICS && LIFT[top]) top = LIFT[top];
   const d = document.createElement('div'); d.className = 't ' + font; fillHL(d, txt);
@@ -200,7 +197,6 @@ function drawText(i, t) {
   if (fx === 'type') { const P = split(txt), N = P.reduce((m, [p]) => m + p.length, 0); let n = Math.floor(cl((t - a) / 1.6) * N);
     P.forEach(([p], j) => { e.children[j].textContent = p.slice(0, n); n = Math.max(0, n - p.length); });
     if (t - a < 1.9 && Math.floor(t * 3) % 2) e.children[P.length - 1].textContent += '|'; }
-  mark(e, (t - a - (fx === 'type' ? 1.7 : 0.55)) / 0.5);
   tr += ` translateY(${-(1 - out) * 20}px)`;
   e.style.opacity = (fx === 'type' ? 1 : kiF) * out;
   e.style.transform = tr; e.style.filter = fl + (out < 1 ? ` blur(${(1 - out) * 8}px)` : '');
@@ -224,7 +220,6 @@ function drawNote(i, t) {
   e.style.transform = `translateY(${(1 - ki) * 50 - (1 - out) * 20}px) rotate(${rot + (1 - ki) * 3}deg)`;
   // 한 줄씩 손으로 쓰듯 왼쪽부터 드러남
   const parts = [e.querySelector('.date'), ...e.querySelectorAll('.ln')];
-  mark(e, (t - a - 0.3 - (parts.length - 1) * 0.6 - 0.7) / 0.4);
   parts.forEach((p, j) => { const r = cl((t - a - 0.3 - j * 0.6) / (0.35 + 0.035 * (p.textContent.length)));
     p.style.clipPath = `inset(-10px ${100 - r * 100}% -10px -10px)`; });
 }
@@ -558,7 +553,7 @@ window.seek = function (real) {   // real = 음악 파일의 실제 시각(초)
   drawLyric(t);
   st.style.opacity = Math.min(cl(t / 0.8 + 0.2), cl((CUES.end - t) / 1.5));
 };
-// 노래 자막에서 칠할 말: 한국어는 형광펜, 짝이 되는 독일어 낱말은 라일락 글자
+// 노래 자막에서 칠할 말: 한국어와 짝이 되는 독일어 낱말
 const LYRIC_KEYS = ['기쁨', 'Freude', '성소', 'Heiligtum', '마법', 'Zauber', '형제', 'Brüder'];
 const keyed = (s) => LYRIC_KEYS.reduce((x, k) => x.replace(k, '[[' + k + ']]'), s);
 // 왼쪽 아래 자막: 프레이즈 시작 0.3초 전에 들어와 끝나고 0.2초 뒤 사라짐 (0.35초 페이드)
@@ -569,7 +564,6 @@ function drawLyric(t) {
   if (i < 0) { box.style.opacity = 0; return; }
   const l = LYRICS[i];
   if (i !== lyricIdx) { fillHL(box.children[0], keyed(l.de)); fillHL(box.children[1], keyed(l.ko)); lyricIdx = i; }
-  mark(box, (t - l.t0 - 0.6) / 0.5);
   box.style.opacity = Math.min(cl((t - l.t0) / 0.35), cl((l.t1 + 0.35 - t) / 0.35));
 }
 if (LYRICS) document.getElementById('credit').className = 'right';
