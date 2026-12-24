@@ -19,6 +19,7 @@ if not exist build mkdir build
 REM /arch:AVX2 is needed for speed (any Intel CPU since 2013, any AMD Ryzen).
 set "FLAGS=/nologo /std:c++20 /O2 /arch:AVX2 /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS /DBN=%SIZE%"
 cl %FLAGS% src\prove.cpp /Fo:build\ /Fe:build\prove%SIZE%.exe || exit /b 1
+cl %FLAGS% src\batch.cpp /Fo:build\ /Fe:build\batch%SIZE%.exe || exit /b 1
 cl %FLAGS% src\lessons.cpp /Fo:build\ /Fe:build\lessons%SIZE%.exe || exit /b 1
 cl %FLAGS% /fp:fast src\train.cpp /Fo:build\ /Fe:build\train%SIZE%.exe || exit /b 1
 cl %FLAGS% /fp:fast src\train_guide.cpp /Fo:build\ /Fe:build\train_guide%SIZE%.exe || exit /b 1

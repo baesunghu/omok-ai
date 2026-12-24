@@ -71,6 +71,7 @@ build/prove11 --guide net/guide11.net --seconds 600 --threads 4 --book my.book -
 | `src/prove.cpp`, `check.cpp` | 실행 프로그램: 증명기, 채점기 |
 | `src/train.cpp`, `lessons.cpp`, `train_guide.cpp` | 학습: 위협 표, 신경망용 자료 만들기, 안내 신경망 |
 | `tools/campaign.py` | 백의 응수마다 문제를 나누어 오래 돌리고, 이어서 돌리는 도구 |
+| `src/batch.cpp`, `tools/deep.py` | 어려운 국면용: 강한 엔진(Rapfi)이 볼 곳을 알려 주고, 이겼는지는 증명기가 정한다 |
 | `tools/check.py` | 읽기 쉽게 쓴 두 번째 채점기 |
 | `formal/` | 세 번째 채점기: 채점기가 옳다는 것 자체를 Coq로 증명했다 |
 | `net/` | 학습된 표와 신경망 |

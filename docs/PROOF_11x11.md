@@ -136,10 +136,14 @@ build/check build/f6-c3.cert
 |---|---|---|
 | 7×7 | 무승부 | Hsu, Ko, Hsueh, Wu (2018), ICGA Journal |
 | 8×8 | 무승부 | 같은 연구진 |
-| 9×9 ~ 14×14 | 공개된 증명을 찾지 못했다 | 아래 두 곳에서 확인 |
+| 9×9 ~ 12×12, 14×14 | 공개된 증명을 찾지 못했다 | 아래 자료에서 확인 |
+| 13×13 | 흑 필승이라고 적혀 있다 | [ICGA 오목 페이지](https://icga.org/icga/games/go-moku/), [ICGA 위키](https://wiki.icga.org/index.php/Gomoku_Family) |
 | 15×15 | 흑 필승 | Allis (1994) |
 
-확인한 곳: [m,n,k-game (Wikipedia)](https://en.wikipedia.org/wiki/M,n,k-game), [풀린 게임 목록](https://solvedgames.brianhliou.com/), [arXiv 2605.20243](https://arxiv.org/pdf/2605.20243).
+13×13은 국제컴퓨터게임협회(ICGA)의 설명을 검색 결과에서 읽은 것이다. "13×13도 선수 필승이지만 15×15와는 다른 풀이가 필요하다"는 내용이다.
+누가 어느 논문에서 증명했는지, 여섯 개 이상을 이은 것도 이기는 규칙인지는 아직 확인하지 못했다. 원문을 직접 열어 보고 이 표를 고쳐야 한다.
+
+그 밖에 확인한 곳: [m,n,k-game (Wikipedia)](https://en.wikipedia.org/wiki/M,n,k-game), [풀린 게임 목록](https://solvedgames.brianhliou.com/), [arXiv 2605.20243](https://arxiv.org/pdf/2605.20243).
 "찾지 못했다"는 말은 "없다"는 말과 다르다. 발표하기 전에 이 분야 연구자에게 한 번 더 확인해야 한다.
 
 ## 8. 누가 무엇을 했나

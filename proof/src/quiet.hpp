@@ -233,7 +233,7 @@ struct Quiet {
 
     // Writes the quiet moves of all finished proofs below the root into `book` (position -> move). Together with the
     // threat search this is the whole proof; certify.hpp turns it into a full certificate.
-    void collect(Certificate& book) const {
+    void collect(Certificate& book, bool withKnown = true) const {
         std::vector<char> seen(node.size(), 0);
         std::vector<std::pair<uint32_t, Pos>> todo{{root, rootPos}};
         while (!todo.empty()) {
@@ -251,7 +251,7 @@ struct Quiet {
                 if (win) break;                      // one winning move is enough
             }
         }
-        if (known) for (auto& l : known->lines) book.lines.insert(l);
+        if (known && withKnown) for (auto& l : known->lines) book.lines.insert(l);
     }
 
     // Prints where the effort went: for every node the children with the most work, down to `depth`.
@@ -285,7 +285,7 @@ struct Quiet {
         auto t0 = std::chrono::steady_clock::now();
         for (int i = 0; i < threads; i++) pool.emplace_back([this] { worker(); });
         while (!stop) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::this_thread::sleep_for(std::chrono::milliseconds(seconds < 10 ? 2 : 20));
             if (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > seconds) stop = true;
             if (tick) tick();
         }
