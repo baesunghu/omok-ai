@@ -108,3 +108,38 @@ Proof.
   destruct Q as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]];
     repeat first [apply after_mirror | apply after_swap]; exact H.
 Qed.
+
+(* the same for another first move in the middle column: a cell and its mirror image *)
+Definition both (r : cell) : list cell := [r; mirror r].
+Lemma both_win x r : black_wins (after [(x, 5); r]) -> forall q, In q (both r) -> black_wins (after [(x, 5); q]).
+Proof. intros H q [<- | [<- | []]]; [exact H | now apply after_mirror]. Qed.
+
+(* ---------- from one list of replies to all of them ---------- *)
+(* A check of all 121 cells: each is f, or left out, or an image of a cell in l. *)
+Lemma covered_by (f : cell) (image : cell -> list cell) (l : list cell) (skip : cell -> bool) :
+  (forall w, black_wins (after [f; w]) -> forall q, In q (image w) -> black_wins (after [f; q])) ->
+  forallb (fun r => same f r || skip r || existsb (fun w => existsb (same r) (image w)) l) all_cells = true ->
+  (forall w, In w l -> black_wins (after [f; w])) ->
+  forall r, legal (after [f]) r -> skip r = false -> black_wins (after [f; r]).
+Proof.
+  intros M A W r [B E] K. rewrite forallb_forall in A. specialize (A r (all_cells_spec r B)). rewrite K, orb_false_r in A.
+  apply orb_true_iff in A. destruct A as [A | A].
+  - exfalso. apply same_spec in A. subst r. unfold after, go_on, place in E. rewrite same_refl in E. discriminate.
+  - apply existsb_exists in A. destruct A as (w & I & A). apply existsb_exists in A. destruct A as (q & Q & S).
+    apply same_spec in S. subst q. exact (M w (W w I) r Q).
+Qed.
+
+(* Black's first move f wins if he wins after every reply to it. *)
+Lemma first_move f : legal empty_board f -> (forall r, legal (after [f]) r -> black_wins (after [f; r])) -> black_wins empty_board.
+Proof.
+  intros L W. apply wins_later with f; [exact L | | | exact W].
+  - destruct (cell_eq_dec f (0, 0)) as [-> | N]; [exists (0, 1) | exists (0, 0)]; (split; [unfold on_board, size; cbn; lia |]); unfold place, empty_board.
+    + reflexivity.
+    + now rewrite (proj2 (same_false _ _) N).
+  - (* White has a single stone: five cells of a row cannot all be this one *)
+    intros r _ (c & d & D & H). assert (H0 := proj2 (H 0 ltac:(lia))). assert (H1 := proj2 (H 1 ltac:(lia))). unfold place, empty_board in H0, H1.
+    destruct (same r (along c d 0)) eqn:R0; [| destruct (same f (along c d 0)); discriminate].
+    destruct (same r (along c d 1)) eqn:R1; [| destruct (same f (along c d 1)); discriminate].
+    apply same_spec in R0, R1. pose proof (eq_trans (eq_sym R0) R1) as R. unfold along in R. injection R as Q1 Q2.
+    unfold directions in D. cbn in D. destruct D as [<- | [<- | [<- | [<- | []]]]]; cbn in Q1, Q2; lia.
+Qed.

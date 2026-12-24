@@ -152,13 +152,13 @@ sudo apt install coq python3
 ```
 
 ```bash
-cd proof/formal && ./verify.sh b1
+cd proof/formal && ./verify.sh f6-b1
 ```
 
 백이 붙은 경우 하나만 확인하기(f6 e5 g5 다음, e7을 뺀 모든 응수):
 
 ```bash
-cd proof/formal && ./verify.sh e5-g5-e7
+cd proof/formal && ./verify.sh f6-e5-g5
 ```
 
 20개 전부와 마지막 정리까지 확인하기:
@@ -218,7 +218,7 @@ build/check build/f6-c3.cert
 
 1. 정리의 문장과 증명하지 못한 것을 적은 한 쪽 요약(이 문서의 "한눈에"와 1절)
 2. `Game.v` 한 파일(믿어야 하는 정의)
-3. 몇 분 안에 되는 재현 명령(`./verify.sh b1`)
+3. 몇 분 안에 되는 재현 명령(`./verify.sh f6-b1`)
 4. AI가 무엇을 했는지 적은 8절
 
 첫 질문은 이렇게 하면 좋다. "11×11 자유룰 오목의 결과가 이미 알려져 있나요? 그리고 이 정의와 정리가 제대로 쓰인 것으로 보이나요?"

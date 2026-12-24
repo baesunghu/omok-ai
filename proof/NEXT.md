@@ -93,7 +93,7 @@ g++ -std=c++20 -O3 -march=native -o build/export formal/export.cpp -pthread
 ```
 
 ```bash
-mkdir -p build/moves && build/export build/e5-g5-e7.cert build/moves/e5-g5-e7.moves && (cd formal && python3 moves.py pack ../build/moves && ./verify.sh e5-g5-e7)
+mkdir -p build/moves && build/export build/e5-g5-e7.cert build/moves/f6-e5-g5.moves && (cd formal && python3 moves.py pack ../build/moves && ./verify.sh f6-e5-g5)
 ```
 
 목록의 이름이 곧 국면이다. `f5`는 f6 f5, `e5-g5-e7`은 f6 e5 g5 다음 e7을 뺀 모든 응수다. 다 풀린 둘째 수가 생기면 `Main.v`의 목록에 넣는다.

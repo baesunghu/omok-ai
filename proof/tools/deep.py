@@ -123,6 +123,7 @@ def open_up(w, replies, full):                    # the replies to work on; full
 
 hints = {}                                        # what the compass knows: position with Black to move -> {move: points}
 def read_compass(file):
+    hints.clear()
     tree = {key(d["m"])[0]: (d["m"], {int(c): v for c, v in d["k"].items()}, d["s"]) for d in json.load(open(file))}; worth = {}
     for k, (m, moves, visits) in sorted(tree.items(), key=lambda x: -len(x[1][0])):
         now = {c: -worth.get(key(m + [c])[0], -v) for c, v in moves.items()}; worth[k] = max(now.values())
@@ -286,9 +287,12 @@ def worker(me):
 say(f"== {' '.join(a.moves)}: {len(pool)} positions known, {len(nodes)} nodes")
 pool_threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(a.jobs)]
 for t in pool_threads: t.start()
-last = time.time(); n = 0
+last = time.time(); n = 0; learned = os.path.getmtime(a.compass) if a.compass else 0
 while any(t.is_alive() for t in pool_threads):
     time.sleep(1)
+    if a.compass and time.time() - learned > 100 and os.path.getmtime(a.compass) > learned:       # a compass is running next to it
+        learned = time.time()
+        with lock: read_compass(a.compass); follow_hints()
     if time.time() - last > 60: last = time.time(); n += 1; report(); n % 2 or save()
 save(); report(); say("SOLVED" if done() else "time is up")
 for f in glob.glob(glob.escape(a.state) + ".*"):

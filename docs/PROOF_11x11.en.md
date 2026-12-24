@@ -50,7 +50,7 @@ sudo apt install coq python3
 ```
 
 ```bash
-cd proof/formal && ./verify.sh b1
+cd proof/formal && ./verify.sh f6-b1
 ```
 
 All 20 cases and the four theorems, about an hour of processor time:

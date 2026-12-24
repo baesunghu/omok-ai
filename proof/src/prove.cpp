@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
         else {
             std::printf("certificate: %zu lines (%zu quiet, %zu threat proofs, %zu gaps filled) in %.1fs\n", c.cert.lines.size(), c.quiet, c.threats, c.gaps, seconds());
             if (!certFile.empty()) c.cert.write(certFile, white ? "white" : "black", start, except);
-            if (!except.empty()) book = c.used;
+            book = c.used;                           // what is known beyond that does not belong to this proof
         }
     }
     if (!bookFile.empty()) book.write(bookFile, white ? "white" : "black", start);

@@ -29,20 +29,6 @@ Qed.
 (* r is one of the eight cells around the centre *)
 Definition touches_centre (r : cell) : Prop := Z.abs (fst r - 5) <= 1 /\ Z.abs (snd r - 5) <= 1.
 
-(* A check of all 121 cells: each is f, or left out, or an image of a cell in l. *)
-Lemma covered_by (f : cell) (image : cell -> list cell) (l : list cell) (skip : cell -> bool) :
-  (forall w, black_wins (after [f; w]) -> forall q, In q (image w) -> black_wins (after [f; q])) ->
-  forallb (fun r => same f r || skip r || existsb (fun w => existsb (same r) (image w)) l) all_cells = true ->
-  (forall w, In w l -> black_wins (after [f; w])) ->
-  forall r, legal (after [f]) r -> skip r = false -> black_wins (after [f; r]).
-Proof.
-  intros M A W r [B E] K. rewrite forallb_forall in A. specialize (A r (all_cells_spec r B)). rewrite K, orb_false_r in A.
-  apply orb_true_iff in A. destruct A as [A | A].
-  - exfalso. apply same_spec in A. subst r. unfold after, go_on, place in E. rewrite same_refl in E. discriminate.
-  - apply existsb_exists in A. destruct A as (w & I & A). apply existsb_exists in A. destruct A as (q & Q & S).
-    apply same_spec in S. subst q. exact (M w (W w I) r Q).
-Qed.
-
 (* THEOREM 1. Black starts in the centre. If White's first stone does not touch it, Black can force a win. *)
 Theorem black_wins_unless_white_touches r :
   legal (after [(5, 5)]) r -> ~ touches_centre r -> black_wins (after [(5, 5); r]).
@@ -69,21 +55,6 @@ Theorem white_has_to_play_e7 w r :
 Proof.
   assert (N : forall r, r <> (6, 4) -> ~ In r [(6, 4)]) by (intros q H [E | []]; auto).
   intros [-> | ->] L H; [exact (Won_f6_e5_g5.others_lose r L (N r H)) | exact (Won_f6_f7_g5.others_lose r L (N r H))].
-Qed.
-
-(* Black's first move f wins if he wins after every reply to it. *)
-Lemma first_move f : legal empty_board f -> (forall r, legal (after [f]) r -> black_wins (after [f; r])) -> black_wins empty_board.
-Proof.
-  intros L W. apply wins_later with f; [exact L | | | exact W].
-  - destruct (cell_eq_dec f (0, 0)) as [-> | N]; [exists (0, 1) | exists (0, 0)]; (split; [unfold on_board, size; cbn; lia |]); unfold place, empty_board.
-    + reflexivity.
-    + now rewrite (proj2 (same_false _ _) N).
-  - (* White has a single stone: five cells of a row cannot all be this one *)
-    intros r _ (c & d & D & H). assert (H0 := proj2 (H 0 ltac:(lia))). assert (H1 := proj2 (H 1 ltac:(lia))). unfold place, empty_board in H0, H1.
-    destruct (same r (along c d 0)) eqn:R0; [| destruct (same f (along c d 0)); discriminate].
-    destruct (same r (along c d 1)) eqn:R1; [| destruct (same f (along c d 1)); discriminate].
-    apply same_spec in R0, R1. pose proof (eq_trans (eq_sym R0) R1) as R. unfold along in R. injection R as Q1 Q2.
-    unfold directions in D. cbn in D. destruct D as [<- | [<- | [<- | [<- | []]]]]; cbn in Q1, Q2; lia.
 Qed.
 
 (* THEOREM 3. For the first move in the centre two positions with four stones are left: if Black wins both, this move wins.
