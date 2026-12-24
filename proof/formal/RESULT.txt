@@ -1,63 +1,171 @@
-Coq run of 2026-12-24 (The Coq Proof Assistant 8.18.0, OCaml 4.14.1, Linux x86-64, 4 runs in parallel)
-Every line below: Coq accepted build/Won_<reply>.v, i.e. the theorem that Black wins after 1.f6 and this reply.
+Coq run of 24 December 2026. The Coq Proof Assistant 8.18.0, OCaml 4.14.1, Linux x86-64, up to 4 runs in parallel.
 
-1.f6 b1: accepted, 99s of processor time, 433 MB
-1.f6 d1: accepted, 118s of processor time, 436 MB
-1.f6 c3: accepted, 124s of processor time, 438 MB
-1.f6 e1: accepted, 130s of processor time, 438 MB
-1.f6 a1: accepted, 127s of processor time, 438 MB
-1.f6 b2: accepted, 136s of processor time, 438 MB
-1.f6 c1: accepted, 141s of processor time, 439 MB
-1.f6 c2: accepted, 140s of processor time, 440 MB
-1.f6 d2: accepted, 147s of processor time, 440 MB
-1.f6 e2: accepted, 148s of processor time, 441 MB
-1.f6 f1: accepted, 161s of processor time, 443 MB
-1.f6 f2: accepted, 158s of processor time, 443 MB
-1.f6 e3: accepted, 149s of processor time, 443 MB
-1.f6 d4: accepted, 163s of processor time, 445 MB
-1.f6 f3: accepted, 162s of processor time, 448 MB
-1.f6 e4: accepted, 185s of processor time, 451 MB
-1.f6 d3: accepted, 186s of processor time, 451 MB
-1.f6 f4: accepted, 270s of processor time, 466 MB
+1. THE LISTS OF 1.f5. Every line: Coq accepted build/Won_f5_<reply>.v, the theorem that Black can force a win after 1.f5
+   and this reply. White has 120 replies; those in the columns g to k are mirror images of the ones below.
 
-Second moves next to the first stone (1.f6 e5, and 1.f6 f7, which is f5 in a mirror). Black plays 2.g5, and the theorem in
-build/Won_<...>.v says that Black wins after every reply except e7:
-1.f6 e5 2.g5: accepted, 416s, 475 MB
-1.f6 f7 2.g5: accepted, 529s of processor time, 476 MB
+   1.f5 a1   accepted,   162 s of processor time, 435 MB
+   1.f5 a2   accepted,   165 s of processor time, 436 MB
+   1.f5 a3   accepted,   148 s of processor time, 438 MB
+   1.f5 a4   accepted,   147 s of processor time, 440 MB
+   1.f5 a5   accepted,   178 s of processor time, 440 MB
+   1.f5 a6   accepted,   157 s of processor time, 440 MB
+   1.f5 a7   accepted,   155 s of processor time, 440 MB
+   1.f5 a8   accepted,   143 s of processor time, 437 MB
+   1.f5 a9   accepted,   138 s of processor time, 437 MB
+   1.f5 a10  accepted,   147 s of processor time, 433 MB
+   1.f5 a11  accepted,   148 s of processor time, 435 MB
+   1.f5 b1   accepted,   150 s of processor time, 436 MB
+   1.f5 b2   accepted,   139 s of processor time, 435 MB
+   1.f5 b3   accepted,   149 s of processor time, 436 MB
+   1.f5 b4   accepted,   228 s of processor time, 445 MB
+   1.f5 b5   accepted,   165 s of processor time, 439 MB
+   1.f5 b6   accepted,   138 s of processor time, 439 MB
+   1.f5 b7   accepted,   166 s of processor time, 442 MB
+   1.f5 b8   accepted,   147 s of processor time, 437 MB
+   1.f5 b9   accepted,   139 s of processor time, 437 MB
+   1.f5 b10  accepted,   151 s of processor time, 435 MB
+   1.f5 b11  accepted,   164 s of processor time, 435 MB
+   1.f5 c1   accepted,   131 s of processor time, 435 MB
+   1.f5 c2   accepted,   133 s of processor time, 435 MB
+   1.f5 c3   accepted,   140 s of processor time, 438 MB
+   1.f5 c4   accepted,   141 s of processor time, 440 MB
+   1.f5 c5   accepted,   138 s of processor time, 440 MB
+   1.f5 c6   accepted,   212 s of processor time, 445 MB
+   1.f5 c7   accepted,   134 s of processor time, 438 MB
+   1.f5 c8   accepted,   177 s of processor time, 442 MB
+   1.f5 c9   accepted,   152 s of processor time, 436 MB
+   1.f5 c10  accepted,   147 s of processor time, 437 MB
+   1.f5 c11  accepted,   150 s of processor time, 434 MB
+   1.f5 d1   accepted,   138 s of processor time, 437 MB
+   1.f5 d2   accepted,   145 s of processor time, 438 MB
+   1.f5 d3   accepted,   171 s of processor time, 442 MB
+   1.f5 d4   accepted,   279 s of processor time, 451 MB
+   1.f5 d5   accepted,   256 s of processor time, 448 MB
+   1.f5 d6   accepted,   195 s of processor time, 446 MB
+   1.f5 d7   accepted,   172 s of processor time, 446 MB
+   1.f5 d8   accepted,   212 s of processor time, 446 MB
+   1.f5 d9   accepted,   178 s of processor time, 442 MB
+   1.f5 d10  accepted,   135 s of processor time, 436 MB
+   1.f5 d11  accepted,   174 s of processor time, 439 MB
+   1.f5 e1   accepted,   148 s of processor time, 438 MB
+   1.f5 e2   accepted,   160 s of processor time, 442 MB
+   1.f5 e3   accepted,   230 s of processor time, 445 MB
+   1.f5 e4   accepted,  1233 s of processor time, 569 MB
+   1.f5 e5   accepted,  1099 s of processor time, 565 MB
+   1.f5 e6   accepted,   502 s of processor time, 484 MB
+   1.f5 e7   accepted,   313 s of processor time, 457 MB
+   1.f5 e8   accepted,   215 s of processor time, 444 MB
+   1.f5 e9   accepted,   157 s of processor time, 442 MB
+   1.f5 e10  accepted,   147 s of processor time, 441 MB
+   1.f5 e11  accepted,   158 s of processor time, 440 MB
+   1.f5 f1   accepted,   151 s of processor time, 438 MB
+   1.f5 f2   accepted,   159 s of processor time, 439 MB
+   1.f5 f3   accepted,   229 s of processor time, 446 MB
+   1.f5 f4   accepted,  2221 s of processor time, 695 MB
+   1.f5 f6   accepted,  1326 s of processor time, 588 MB
+   1.f5 f7   accepted,   315 s of processor time, 455 MB
+   1.f5 f8   accepted,   150 s of processor time, 441 MB
+   1.f5 f9   accepted,   177 s of processor time, 443 MB
+   1.f5 f10  accepted,   137 s of processor time, 439 MB
+   1.f5 f11  accepted,   161 s of processor time, 439 MB
 
-Main.v: accepted. Print Assumptions for all four theorems lists only the primitive integers and arrays of the Coq library:
-  PArray.array PArray.default PArray.default_set PArray.get PArray.get_make PArray.get_out_of_bounds 
-  PArray.get_set_other PArray.get_set_same PArray.length PArray.length_set PArray.make PArray.set PrimInt63.add 
-  PrimInt63.eqb PrimInt63.int PrimInt63.land PrimInt63.leb PrimInt63.lor PrimInt63.lsl PrimInt63.lsr 
-  PrimInt63.ltb PrimInt63.lxor PrimInt63.mul PrimInt63.sub PrimInt63.tail0 Uint63.add_spec Uint63.eqb_correct 
-  Uint63.eqb_refl Uint63.land_spec Uint63.leb_spec Uint63.lor_spec Uint63.lsl_spec Uint63.lsr_spec 
-  Uint63.ltb_spec Uint63.lxor_spec Uint63.of_to_Z Uint63.sub_spec 
+   Together: 65 lists, 4.6 hours of processor time.
+
+2. Main.v: accepted. The theorems:
+
+   first_player_wins : black_wins empty_board
+   first_player_has_a_winning_strategy : exists s, winning_strategy s empty_board
+   second_player_cannot_hold : ~ holds White empty_board
+
+   They assume only the primitive integers and arrays of the Coq library (Print Assumptions):
+  PArray.array PArray.default PArray.default_set PArray.get PArray.get_make PArray.get_out_of_bounds
+  PArray.get_set_other PArray.get_set_same PArray.length PArray.length_set PArray.make PArray.set PrimInt63.add
+  PrimInt63.eqb PrimInt63.int PrimInt63.land PrimInt63.leb PrimInt63.lor PrimInt63.lsl PrimInt63.lsr PrimInt63.ltb
+  PrimInt63.lxor PrimInt63.mul PrimInt63.sub PrimInt63.tail0 Uint63.add_spec Uint63.eqb_correct Uint63.eqb_refl
+  Uint63.land_spec Uint63.leb_spec Uint63.lor_spec Uint63.lsl_spec Uint63.lsr_spec Uint63.ltb_spec Uint63.lxor_spec
+  Uint63.of_to_Z Uint63.sub_spec
+
+3. THE LISTS OF 1.f6 (the centre as first move). They were accepted in an earlier run of the same day with the files of commit
+   d9c0bee, where the theorems that are now in Centre.v stood in Main.v; see RESULT.txt in that commit. They are being checked
+   again with the present files.
+
+4. coqchk, the separate small checker that comes with Coq, has checked the compiled files Game, Value, Symmetry, Bits,
+   Checker and Position once more, together with everything they use from the Coq library: accepted. It lists no axioms but the
+   properties of the primitive integers and arrays, nothing relies on type-in-type, unsafe (co)fixpoints or assumed positivity.
+   (coqchk has no fast evaluation, so it is not used for the lists of moves.)
 
 SHA-256 of the files that were checked:
-25078649f0b6949c6a7a4ec6b86b6323d08b4a4d9ccad4bb3453dfd2c46092bb  Game.v
+fc000a1e2ab3c422b2727000018f5d072b9b2551b43cdfb38f746e054068bc81  Game.v
+7e1263280a8ba319b336c6eb30e24145c6c83a3163f04573692e52981f061699  Value.v
+147752c1a6de78e2bd7aef2598c5805c7aa483600e40982e991309c7dc60e4f7  Examples.v
 83a49b546ae3ebf59e1b4b06a21b4230536e663afc9efbb3ff41a5f939578e15  Bits.v
-3dc6ba78f874e8142ba1be74deaf2fc83b84e0548a85294be2f0d749113e95f1  Symmetry.v
+999d7e7cfca8d8c518ae5c48c86a92afcb3a3177b87ad0a99000e4551de23894  Symmetry.v
 9a017595f140aaf417c95c2c9a2796a5609b9bc628016bd192ba95212a7914eb  Checker.v
-968e2a8aa178c4b489c728430013c55b157d020a840c711b3f45f0ed3e2ff762  Start.v
-945220e36e72ff5e9f5dd397172c727196a3702598c5f76dec45dfc0a1758cec  Except.v
-55fd867219235b827ddf49377a0659aa6997dfc4d992602b08c03701cb09a201  Main.v
-ee12875070f151eae40abe02a190d9d29fdeeb79dd71b157b51da83c345feb9e  moves/a1.xz
-a86359de67ea84c2c905a9bed9fae1c8841fccb6194d1d0644346b35653600d7  moves/b1.xz
-f68fc6e7037b1483c860b3e7edf9edd6d88922253fb99f553fdc620488282ae3  moves/b2.xz
-17c3189ef0ddea5d3c9893130a3053bb11aabbf31ef9651d533811e0f644872f  moves/c1.xz
-17c25d797389cd69834231eb6113901db7648143a4074f3ebcbdc32f36696a09  moves/c2.xz
-9d56ab8719caab6d8e324beba49f3ad90c1d039ad55aecf89a67a985e89c319b  moves/c3.xz
-f812b20d8a532fe7a1f8310d322063c14eecdffab631497a2e90b1e5cb96d3f2  moves/d1.xz
-e81b9677b92b1ab0259e00a19514430f12b360a09813a03e6adfbcf456a52069  moves/d2.xz
-bdab4684e7d4dd6f3b179a2f39e68dc7dc8e8ea8dd6caa70cc5759c22e44fd85  moves/d3.xz
-4e97e9facb7d5e74d5d3a0ababfe0af4c22b010fa743973786fa4a58ede89f48  moves/d4.xz
-848ebe30eb6fd2bd931e5dfbb6125fa9b6d272cdbd18b6bc12f7629458ec035d  moves/e1.xz
-a1cc96a8f6070682b7cba440d30eb8208d988cf6769beb5cd1529c7321b73cda  moves/e2.xz
-ade292681d8d0af01007a7d0f732f319e6ee1c82696a927693721ce0f639e270  moves/e3.xz
-af1cd553fa9e6ff0b93cdaa0676fddded16f2ee1019589ac4512a3b78aa80da3  moves/e4.xz
-4e327cfc022ae8fdff1bdfa475f5a52d072b4d5baadaea3ac62a3dda98dd2d32  moves/f1.xz
-8d67ecc533520a1bdf00299776f6eb7b6ec911c8841fe0d967262e8218ba8bcb  moves/f2.xz
-945b15849eccc72b48cb2039468ad3d9edec1ddad84b441dba50b315b3fbd669  moves/f3.xz
-c94751fe2dd461a53512b3a7363e77504d52caf3e688ceeaa5b44643a1f634ab  moves/f4.xz
-c64dab315fd69b1520e1ffe5ee726328e54f32107abcdf893e49562d2ead0923  moves/e5-g5-e7.xz
-a2196bd80c6b5b791c444f29b4093db42ffd5446be26480d29de65de0955a795  moves/f7-g5-e7.xz
+7029ee59900e16739399ab945c77e4023577d56b5a56d26da32799d208806c52  Position.v
+aaaeac710fe7343d32703e027fce2272782132bd9c6a252f5f098b1406c66a08  Main.v
+862a67b1a67319f085574d9b977c87bc2313bbb53c35435c2567ef4fbd44c85b  moves.py
+7ef73d4c361ef3da83ddb87773dff0dd83efaca9c37919bcf6fce95c2289394f  moves/f5-a1.xz
+835f27fca8d32825514cd9bd9cddb24f4216389cca9e4405eb602df038bd3f10  moves/f5-a2.xz
+478eb7eca7ad69f5bd9a5c3a13b227916169f3c08880f91749533fbce12b3ca7  moves/f5-a3.xz
+7c71581f0accdadce130c6e48e660b11a3318b9936f3c82f1a5ae55af5ee8e3c  moves/f5-a4.xz
+2070a1fbea81dd05f658524ce740eccb218a2c48e56dc2ef74fa2129dc80e272  moves/f5-a5.xz
+406b55085fbaf5988798b78f6c3a1a85c8fdf9ab8377930542717cc92d24fe4d  moves/f5-a6.xz
+4a9f28852baece022912b38cd3f920a82ef53bdda9dc65409ea23752dc2842f5  moves/f5-a7.xz
+ee2941ba790c2d648c06e490363013d2db696a7d4fe3999045b5529dd923f836  moves/f5-a8.xz
+892c9fc0c531a415d04d8a33c8ebaa4964b20ac439cd4dfad9ec514c967b8985  moves/f5-a9.xz
+a9cb4735f388963844f656bc16a6a6e173fb655f133edb5990e61f06c7647e93  moves/f5-a10.xz
+7e7345ec312995bb03029ce69b3dca7570d4697492b38d7826a95895a30d2799  moves/f5-a11.xz
+f551044b925269ef11fe70ba138a859ae18618a2245f9ca62e931d88a74e74dd  moves/f5-b1.xz
+8ca540acaf22bf269870379f78a53426f1a2e9b82501d7113ca025627fb60107  moves/f5-b2.xz
+c8f09d18d92a84d2289b4cb5127b62dde679acf615b909b904f616f50b7f4121  moves/f5-b3.xz
+be9fad2b7a43905fa6d80fabc55a519632cf09e96e70cd2de468523ad8e82063  moves/f5-b4.xz
+d079d740e751189f69b9cb21fc2bc4d4fc80c8625beb705e8afe5a93225dd1d3  moves/f5-b5.xz
+d91628b6ed1b4a846436562a9dbe8c003e39ded524d0cf11f7082ee7b33cb019  moves/f5-b6.xz
+099792ef3887b9cfa00958c1c68dfba5d26fecd714108ce581304d958f6a5b43  moves/f5-b7.xz
+7108b5ea370cd65e232debd71b2fc16e685cafbc2c1af8ade7d96617633cf934  moves/f5-b8.xz
+2075328fd6645bd2d2e2472f23b80894dba8cb163a1ee66111869c37520da807  moves/f5-b9.xz
+aa1e1f627a3afc4846d944e9277724ec3f05e5d489d83fa4ad1d9213850c0ccf  moves/f5-b10.xz
+b2d4b05ea51751adf17bd997595a93355295567937c0ee04e1ed8146f61580b2  moves/f5-b11.xz
+3739b0327a200507c72d025633be0bfe1bf09102c07f144371b84682ff6abafc  moves/f5-c1.xz
+a51058d45104815e2dc6eb7adf12edc58f319c9621f58e5574e1a4098d1cbcf2  moves/f5-c2.xz
+1f520e589f6f6a548ad048f49351e8116701cccbd65564086e68269bfa53cfb8  moves/f5-c3.xz
+33ef083e2801da486d56223f288895a1264f0834c95664f7bc1952f44ec4dfa5  moves/f5-c4.xz
+26024062f167b7b17bfcff7de9183011607f8a9ca4aca1448b22fb4bfee1241b  moves/f5-c5.xz
+b6e1e993c3b58981241592068ea95d5fb3b0eb6d5ea4e47fd9e83d5d1be06b2c  moves/f5-c6.xz
+9c725802c286c7136d45582f0f36490f8e9094bde21d11e8a5db3aaf6089c854  moves/f5-c7.xz
+6533d9f98265096815363294e7cb193ae515f19772c630d60cc39c01d5f72984  moves/f5-c8.xz
+77abd5ae90dde8c14ef1da75731950e64017015f734de6e6c7cb44f3ca3e9e6f  moves/f5-c9.xz
+2408c2ba4532e0813f22a52d038a23e29520c85d357d9d087c1923c35910b15e  moves/f5-c10.xz
+957e9ce71779607e4a6d90fd5be669752fb0e166eddf5a8f9ee9b5a6ec8923ac  moves/f5-c11.xz
+dd7707a968b84b827fd1ae88694c44aabdb67f428396243de57aaa847385d61b  moves/f5-d1.xz
+3aa0ca31b407244d2fd5853efd09b51cb3e7e8206eb5928cb5eeda0d567e016f  moves/f5-d2.xz
+c002cbb38009e30b525e97b791bc7fe16d439dff0a442b6efb7cb04074b4fa84  moves/f5-d3.xz
+373b187df939ea751c6148adbcbf2c28a7ee8d29d75d2bc59a0afc16ea97d3e8  moves/f5-d4.xz
+d87e94a2c9d19cc75966ca9a2a1596203f931609edab43d74879462b43124b58  moves/f5-d5.xz
+11737581f96aced22defaa6b64afc48c3010c1b077d9c31b614694df22d2cb7b  moves/f5-d6.xz
+32f5cf3e7e69ffa41837af2b8dd7acbf3348646dde3abebbfb1ee98ef164b8c3  moves/f5-d7.xz
+0f0e5f85009b8ddf6d3b592f1e566003afca1f8b6fd87bee10b87836acb14e82  moves/f5-d8.xz
+cd805573641cd49c02973cee94cfc4792dff85665736dc906e1e32b63f9c3f63  moves/f5-d9.xz
+a61f44b2128ffe785a36ee8a75ec818a676bee3461b759783b3372a9ae803018  moves/f5-d10.xz
+a571f6587d7ccc2c3491ebc58ea9f30bfa6505fc5a2b34732219fb513a0f66c0  moves/f5-d11.xz
+e5db5e42efaf99de9626cea30908985ffa99d743970ae345a7eb61c2304a4417  moves/f5-e1.xz
+efcc9b2e234172508e95f3578539162ed4abce1463f7885a04440cbbcea80d3b  moves/f5-e2.xz
+97f1295cfd75de41bc0f27c13253d7073a79a3edb826f8a965171f4719017ef4  moves/f5-e3.xz
+ac6ee9354d29862ec4eee84c039ce3fd143ed0acd93502faede729e1afcb6082  moves/f5-e4.xz
+67f81686abf84267d5ccb648df6ea3d7ffcc8e499a03fd877295e9145be20776  moves/f5-e5.xz
+dbc3b92c1b8f3b62c6b60f6dfc4202c7efc935c94bcfc57f406b70733fedad49  moves/f5-e6.xz
+6040072caa585a1df066f3573eb39834a2c2af6542155c7ff563b4e28fa49758  moves/f5-e7.xz
+700d4a9ae741a8684007aea1a0564f8f83a6e2c2e5f05749b6da824d27a799d9  moves/f5-e8.xz
+82cfeff2386ab7b2ef687d6f3cf65f1a01fdaf4444efb898dbbad501490b16a9  moves/f5-e9.xz
+80784680a8cbda54d8569e7b4ce287c40df0906a82b4b91f52cf9fa6fe358dca  moves/f5-e10.xz
+6b1421e0b8a70dfc813bfa52532d1b057700047df94cb0eb2cd31bf3341395fb  moves/f5-e11.xz
+f3b3db28bbb4717d9e43969666676bdcfdccde63040b5d7f33f1ca200005fb06  moves/f5-f1.xz
+5950dbb84fb10c671f74a89deb92f0c839e1d19a1eaf89ff656e3de200b01824  moves/f5-f2.xz
+fa2cff2be70398ee980a022c2a866c6da20c77a246b5c444b64c9c794ff5fb91  moves/f5-f3.xz
+f5bb24137e57fd6151dee8542ea9d07ffaa50e8a4821b57fe96ce5da7fe5c8ad  moves/f5-f4.xz
+726b1158d61513df4b88b536d01c364c47d8f890eaaf99024b3afb8585ef045d  moves/f5-f6.xz
+70e08af210d0a47099daac1f4406562b77d885e1d9ee4ce4a0fd809364990cbb  moves/f5-f7.xz
+7be9cda9472a8add850bdb4b3e432859d18748facd6f1463b200254945c44109  moves/f5-f8.xz
+9e07bb0e65003842a8175035ad7a0d2c1d579a8552a80d7a8f2d63e8d61ac7d5  moves/f5-f9.xz
+1afffabdbb038342da9101b8a8d28def918cd222aea851535649ddc714f1842f  moves/f5-f10.xz
+b95d7b3c974f13f05ef4c403c2d8b8a0ee2a2291fcff2fa7b0767839aa88a483  moves/f5-f11.xz

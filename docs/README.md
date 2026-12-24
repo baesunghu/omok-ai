@@ -22,9 +22,11 @@ v3의 성과(대등점, 문제 통과, 정오)는 측정된 사실이다. 다만
 | [CATFISH_report.md](CATFISH_report.md) | 메기 리그: 방법, 기원, 통제 실험 전 사례(1~8장), 통제 실험과 결론(9~10장) | 10/23 초안, 11월 결론 갱신 | **현행** |
 | [records/value_ablation_ep960.md](records/value_ablation_ep960.md) | 가치망 제거 실험 (메기의 출발점) | 10/12 | 기록 |
 | [records/snapthrough_evidence_ep900_d13.md](records/snapthrough_evidence_ep900_d13.md) | NAPS-900의 13수 해법 (3,7) | 10/11 ~ 10/12 | 기록 |
-| [PROOF_11x11.md](PROOF_11x11.md) | 11×11에서 흑은 반드시 이기는가: 증명한 것과 못 한 것, 방법, 검증, 재현 방법 | 12/24 | **현행** |
+| [PROOF_11x11.md](PROOF_11x11.md) | **11×11 자유룰 오목은 먼저 두는 흑이 반드시 이긴다**: 정리, 찾은 방법, 검증, 재현 방법 | 12/24 | **현행** |
+| [PROOF_11x11_QA.md](PROOF_11x11_QA.md) | 11×11 증명을 설명할 때 나올 만한 질문과 답 | 12/24 | **현행** |
+| [PROOF_11x11_centre.md](PROOF_11x11_centre.md) | 11×11에서 첫 수를 정중앙에 두면: 알아낸 것과 아직 모르는 두 국면 | 12/24 | **현행** |
 | [PROOF_11x11.en.md](PROOF_11x11.en.md) | 같은 보고서의 짧은 영어판. 외국 연구자에게 보여 줄 때 쓴다 | 12/24 | **현행** |
-| [../proof/NEXT.md](../proof/NEXT.md) | 11×11 필승 증명 작업: 지금 상태와 다음 방향, 이어서 돌리는 법 | 12/24 | **현행** |
+| [../proof/NEXT.md](../proof/NEXT.md) | 11×11 필승 증명 다음에 할 일, 남은 질문, 이어서 돌리는 법 | 12/24 | **현행** |
 | [code_history.md](code_history.md) | 코드 주석에서 옮긴 날짜별 기록 (파일·함수별) | 8월 ~ 11월 | 기록 |
 | [archive/15x15_migration_plan.md](archive/15x15_migration_plan.md) | 15×15 전환 준비 목록 | 10/13 | 보관 (계획) |
 | [archive/design_balanced_openings_20260926.md](archive/design_balanced_openings_20260926.md) | 균형 시작 국면 설계안 | 9/26 | 보관 (구현 안 함) |

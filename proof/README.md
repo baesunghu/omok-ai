@@ -1,19 +1,22 @@
-# 증명기: 11×11 오목, 흑은 반드시 이길까?
+# 11×11 오목은 흑이 반드시 이긴다: 증명기와 채점기
 
-황혼에서 유보해 둔 질문에 다시 도전하는 폴더다. 규칙은 자유 오목(5개 **이상** 이으면 승, 금수 없음)이고, 기존 코드와는 완전히 따로 돈다.
+황혼에서 유보해 둔 질문에 다시 도전한 폴더다. 규칙은 자유 오목(5개 **이상** 이으면 승, 금수 없음)이고, 기존 코드와는 완전히 따로 돈다.
 
 - **증명기**(`src/prove.cpp`): 흑의 필승 수순을 찾는다. 신경망의 도움을 받아 빠르지만, 틀릴 수 있다고 보고 믿지 않는다.
 - **채점기**(`src/check.cpp`, `tools/check.py`): 증명기와 코드를 전혀 나누지 않는다. 오목 규칙만 알고, 백의 **모든** 응수를 직접 두어 보며 증명서를 확인한다.
 
 > 이 폴더에서 "흑 필승"은 채점기를 통과한 것만 가리킨다. 증명기가 "못 찾음"이라고 한 것은 아무것도 뜻하지 않는다(백이 비긴다는 증거가 아니다).
 
-## 지금까지의 결과
+## 결과
 
-| 판 | 결과 |
+**11×11 자유룰 오목은 먼저 두는 흑이 반드시 이긴다.** 첫 수는 정중앙 바로 옆인 f5다. Coq로 확인했다.
+
+| 첫 수 | 결과 |
 |---|---|
-| 11×11 | 흑이 가운데에 두고 백의 첫 돌이 그 돌에 붙지 않으면 **흑 필승**. 백의 첫 응수 20가지(대칭 제외) 가운데 18가지다. Coq로 확인했다 |
-| 11×11, 백이 e5나 f5에 붙인 경우 | 흑이 한 수 더 두면 백의 응수는 **하나만 빼고 모두 흑 필승**. Coq로 확인했다 |
-| 남은 국면 f6 e5 g5 e7, f6 f7 g5 e7 | 아직 모름. 둘 다 흑이 이기면 11×11은 흑 필승이다 |
+| f5 (정중앙 바로 옆) | 백의 응수 120가지(좌우 대칭을 하나로 세면 65가지) 전부에서 **흑 필승**. C++, Python, Coq 채점기를 모두 통과했다 |
+| f6 (정중앙) | 아직 모름. 백의 첫 응수 20가지(대칭 제외) 가운데 18가지는 흑 필승이고, 남은 것은 국면 두 개(f6 e5 g5 e7, f6 f7 g5 e7)다 |
+
+11×11에서 흑이 이긴다는 말 자체는 중국 오목 애호가들 사이에 전부터 있었다. 여기서 보태는 것은 누구나 다시 확인할 수 있는 증명이다([보고서 7절](../docs/PROOF_11x11.md#7-이미-알려진-것과-새로운-것)).
 
 자세한 표와 방법은 [보고서](../docs/PROOF_11x11.md), 다음 할 일은 [NEXT.md](NEXT.md), 형식 증명은 [formal/](formal/README.md)에 있다.
 
@@ -24,19 +27,20 @@ Windows(VS 2022 Build Tools):
 ```bat
 cd proof
 build.bat
-build\prove11 --guide net\guide11.net --known books\11x11\f6-d4.book --cert d4.cert f6 d4
-build\check d4.cert
+build\prove11 --guide net\guide11.net --known books\11x11\f5\f5-a1.book --cert a1.cert f5 a1
+build\check a1.cert
 ```
 
 Linux/WSL:
 
 ```bash
 cd proof && ./build.sh
-build/prove11 --guide net/guide11.net --known books/11x11/f6-d4.book --cert d4.cert f6 d4
-build/check d4.cert
+build/prove11 --guide net/guide11.net --known books/11x11/f5/f5-a1.book --cert a1.cert f5 a1
+build/check a1.cert
 ```
 
-마지막 줄에 `VERIFIED`와 `claim: 11x11 freestyle, f6 d4, black to move: black wins`가 나오면 "1.f6 d4에서 흑이 반드시 이긴다"가 확인된 것이다. 파이썬 채점기(`python tools/check.py d4.cert --sample 300`)로 한 번 더 볼 수 있다.
+마지막 줄에 `VERIFIED`와 `claim: 11x11 freestyle, f5 a1, black to move: black wins`가 나오면 "1.f5 a1에서 흑이 반드시 이긴다"가 확인된 것이다. 파이썬 채점기(`python tools/check.py a1.cert --sample 300`)로 한 번 더 볼 수 있다.
+응수 65가지를 모두 확인하려면 `python tools/finish.py build/f5 --known "books/11x11/f5/*.book" f5`를 돌린다(리눅스 기준, 코어 4개로 약 1시간).
 
 좌표는 `열 글자 + 행 번호`다. `f6`은 11×11의 한가운데, `a1`은 왼쪽 위 구석이다.
 
@@ -72,14 +76,17 @@ build/prove11 --guide net/guide11.net --seconds 600 --threads 4 --book my.book -
 | `src/prove.cpp`, `check.cpp` | 실행 프로그램: 증명기, 채점기 |
 | `src/train.cpp`, `lessons.cpp`, `train_guide.cpp` | 학습: 위협 표, 신경망용 자료 만들기, 안내 신경망 |
 | `tools/campaign.py` | 백의 응수마다 문제를 나누어 오래 돌리고, 이어서 돌리는 도구 |
-| `src/batch.cpp`, `tools/deep.py` | 어려운 국면용: 강한 엔진(Rapfi)이 볼 곳을 알려 주고, 이겼는지는 증명기가 정한다 |
-| `tools/compass.py` | 흑이 이길 것 같은지 엔진에게 깊이 물어보는 나침반. 증명은 아니다 |
+| `src/batch.cpp`, `tools/deep.py` | 어려운 국면용: 강한 엔진(Rapfi)이 볼 곳을 알려 주고, 이겼는지는 증명기가 정한다. 첫 수 f5의 증명은 이것으로 찾았다. 국면에 `pass`를 넣으면 백이 이기는 길도 찾는다 |
+| `tools/finish.py` | 첫 수 하나가 다 풀렸을 때, 응수마다 증명서를 만들고 채점하고 Coq용 목록까지 만든다 |
+| `tools/compass.py` | 흑이 이길 것 같은지 엔진에게 깊이 물어보는 나침반. 증명은 아니다. 첫 수를 f5로 바꾸게 한 도구다 |
+| `tools/match.py` | 한 국면에서 엔진끼리 두게 해 보는 도구. 역시 증명은 아니다 |
 | `tools/rapfi.py`, `rapfi_11x11.patch` | 두 도구가 엔진과 대화하는 부분, 엔진을 11×11에서 쓰게 하는 수정 |
 | `tools/check.py` | 읽기 쉽게 쓴 두 번째 채점기 |
 | `formal/` | 세 번째 채점기: 채점기가 옳다는 것 자체를 Coq로 증명했다 |
 | `web/page/index.html` | 증명된 흑과 직접 두어 보는 페이지. 두 번 눌러 열면 된다. `web/`의 나머지는 이 페이지를 만드는 도구다 |
 | `net/` | 학습된 표와 신경망 |
-| `books/11x11/f6-*.book` | 채점기를 통과한 증명의 수첩(백의 첫 응수마다 하나) |
+| `books/11x11/f5/f5-*.book` | **11×11 필승 증명의 수첩.** 첫 수 f5 다음 백의 응수마다 하나씩 65개다 |
+| `books/11x11/f6-*.book` | 첫 수 f6에서 채점기를 통과한 증명의 수첩 |
 | `books/11x11/partial/` | 응수 하나만 빼고 이긴 국면의 수첩. `e5-g5-e7`은 f6 e5 g5 다음 e7을 뺀 모든 응수라는 뜻이다 |
-| `books/11x11/open/` | 아직 안 풀린 국면을 이어서 풀 때 쓰는 자료. 지금까지 증명한 국면을 모두 모았다 |
+| `books/11x11/open/` | 아직 안 풀린 국면(첫 수 f6)을 이어서 풀 때 쓰는 자료. 지금까지 증명한 국면을 모두 모았다 |
 | `tests/` | `test_core.cpp`(모양·구역을 단순한 코드와 비교), `test_check.py`(채점기가 틀린 증명서를 거부하는지) |
