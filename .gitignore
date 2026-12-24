@@ -91,3 +91,7 @@
 /11x11_v2/kaggle/*
 !/11x11_v2/kaggle/*.py
 !/11x11_v2/kaggle/*.sh
+
+# --- 2026-12-24: proof engine for the "does black win on 11x11?" question ---
+!/proof/
+/proof/build/
