@@ -17,7 +17,8 @@ let lost = 0, longest = 0, slowest = 0; const how = [0, 0, 0, 0];
 for (let g = 0; g < +games; g++) {
   const at = Array(N * N).fill(-1), line = []; w.clear();
   const play = (c, s) => { if (at[c] >= 0) throw 'occupied'; at[c] = s; w.put(c, s); line.push(c); return five(at, c); };
-  const [first, second] = starts[g % starts.length]; play(first, 0); play(second, 1);
+  const k = rnd(8), turn = (c) => { let r = Math.floor(c / N), q = c % N; if (k & 1) r = N - 1 - r; if (k & 2) q = N - 1 - q; return k & 4 ? q * N + r : r * N + q; };   // any mirror image
+  const [first, second] = starts[g % starts.length].map(turn); play(first, 0); play(second, 1);
   for (;;) {
     const t = performance.now(), a = w.answer(20000000); slowest = Math.max(slowest, performance.now() - t);
     if (a < 0) { lost++; console.log('no answer after', line.map(name).join(' ')); break; }

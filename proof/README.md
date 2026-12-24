@@ -74,6 +74,7 @@ build/prove11 --guide net/guide11.net --seconds 600 --threads 4 --book my.book -
 | `src/batch.cpp`, `tools/deep.py` | 어려운 국면용: 강한 엔진(Rapfi)이 볼 곳을 알려 주고, 이겼는지는 증명기가 정한다 |
 | `tools/check.py` | 읽기 쉽게 쓴 두 번째 채점기 |
 | `formal/` | 세 번째 채점기: 채점기가 옳다는 것 자체를 Coq로 증명했다 |
+| `web/page/index.html` | 증명된 흑과 직접 두어 보는 페이지. 두 번 눌러 열면 된다. `web/`의 나머지는 이 페이지를 만드는 도구다 |
 | `net/` | 학습된 표와 신경망 |
 | `books/` | 채점기를 통과한 증명의 수첩 |
 | `tests/` | `test_core.cpp`(모양·구역을 단순한 코드와 비교), `test_check.py`(채점기가 틀린 증명서를 거부하는지) |

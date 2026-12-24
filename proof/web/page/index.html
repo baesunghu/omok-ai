@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>증명된 흑과 두기</title>
+<meta name="claude:search" content="11×11 오목판에서 백을 잡고, 필승이 증명된 흑과 겨뤄 보는 놀이. 노란 오목판에 돌을 놓으면 흑이 증명서에 적힌 답을 바로 둔다. 흑의 답을 한눈에 보는 지도, 버티기 힌트, 무르기가 있고, 무엇이 증명됐고 무엇이 아직 남았는지도 설명한다. Gomoku, five in a row, solved game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --wood:light-dark(#f3bb41,#77511a);--ink:light-dark(#1a140a,#fff6e2);--line:light-dark(#4a3208,#d8b06a);
+ --paper:light-dark(#ffffff,#1b1712);--on:light-dark(#1a140a,#f4ecdd);--red:light-dark(#c8261a,#ff8d7d);--mark:light-dark(#d92b1c,#ff9c8c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--wood);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+h1,h2,.big{font-family:"Black Han Sans","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:18px}
+p{margin:0 0 12px;max-width:62ch}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.play{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:center}
+svg{display:block;width:100%;max-width:640px;margin:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+svg:focus{outline:none}svg:focus-visible{outline:3px solid var(--mark);outline-offset:4px}
+svg text{font-family:"IBM Plex Sans KR",sans-serif;text-anchor:middle;dominant-baseline:central}
+.hit{fill:transparent;cursor:pointer}
+@media(hover:hover){.hit:hover{fill:color-mix(in srgb,var(--paper) 60%,transparent)}}
+.intro{margin-top:12px}
+.say{min-height:8.6em;margin:20px 0 14px}
+.say .big{font-size:clamp(26px,3.2vw,36px);margin-bottom:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 16px/1.2 "IBM Plex Sans KR",sans-serif;min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--wood)}
+button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.line{margin-top:14px;font-size:15px;min-height:3.2em;overflow-wrap:anywhere}
+.paper{background:var(--paper);color:var(--on)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,4vw,64px)}
+.two .big{font-size:clamp(64px,11vw,132px);line-height:.95;margin-bottom:12px}
+.left .big{color:var(--red)}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2.4vw,32px)}
+ol .big{font-size:clamp(24px,3vw,36px);margin-bottom:6px}ol span{display:block;font-weight:600}ol p{font-size:15px;margin:4px 0 0}
+.stone{background:#14110c;color:#fbf6ea}
+@media(max-width:820px){.play,.two{grid-template-columns:minmax(0,1fr)}.play{gap:12px}.play>div:last-child{display:contents}.board{order:1}.say{order:2}.tools{order:3}.line{order:4}.intro{order:5}ol{grid-template-columns:repeat(2,minmax(0,1fr))}.say{min-height:7em;margin:8px 0 0}.line{margin:0;min-height:0}}
+@media(max-width:460px){ol{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.new{animation:drop .16s ease-out}@keyframes drop{from{opacity:.2;transform:translateY(-.25px)}}}
+</style>
+</head>
+<body>
+<section class="band"><div class="in play">
+ <div class="board"><svg id="board" viewBox="0 0 12.2 12.2" tabindex="0" role="application" aria-label="11×11 오목판. 화살표로 옮기고 Enter로 백돌을 놓습니다."></svg></div>
+ <div>
+  <h1>이 흑은 반드시 이깁니다</h1>
+  <p class="intro">백의 첫 돌이 가운데 돌에 붙지만 않으면, 그 뒤로 백이 어디에 두든 흑이 이긴다는 것을 계산으로 증명했습니다. 백을 잡고 확인해 보세요. 다섯 개 이상 이으면 이기고, 금지된 수는 없습니다.</p>
+  <div class="say" aria-live="polite"><div class="big" id="head">증명을 불러오는 중입니다</div><p id="text">1.5 MB를 읽습니다. 잠깐이면 됩니다.</p></div>
+  <div class="tools">
+   <button id="undo" disabled>무르기</button><button id="again" disabled>처음부터</button>
+   <button id="hint" disabled>오래 버틸 자리</button><button id="map" aria-pressed="false" disabled>흑의 답 모두 보기</button><button id="nums" aria-pressed="false">수순 번호</button>
+  </div>
+  <div class="line" id="line"></div>
+ </div>
+</div></section>
+
+<section class="band paper"><div class="in two">
+ <div><div class="big">18</div><h2>증명한 첫 수</h2>
+  <p>흑이 가운데에 둔 다음 백이 둘 수 있는 자리는 120곳입니다. 뒤집거나 돌리면 같은 자리를 하나로 세면 20가지입니다. 그 가운데 18가지에서는 백이 끝까지 무엇을 두어도 흑이 이깁니다.</p></div>
+ <div class="left"><div class="big">2</div><h2>아직 모르는 첫 수</h2>
+  <p>백이 가운데 돌에 바로 붙이는 수입니다. 판에 빨간 물음표로 표시했습니다. 흑이 이기는지, 백이 비길 수 있는지 아직 모릅니다. 그래서 “11×11은 흑이 반드시 이긴다”고 말하기에는 이릅니다.</p></div>
+</div></section>
+
+<section class="band stone"><div class="in">
+ <h2>어떻게 믿을 수 있을까요</h2>
+ <ol>
+  <li><div class="big">찾기</div><span>신경망이 고른 갈래부터</span><p>증명기가 이기는 길을 찾습니다. 틀릴 수도 있다고 보고, 찾은 것은 모두 채점합니다.</p></li>
+  <li><div class="big">적기</div><span>국면 1,555,172개</span><p>각 국면에서 흑이 둘 곳을 증명서에 적습니다. 이 페이지의 흑은 그 요약인 수첩 5,018줄을 보고 둡니다.</p></li>
+  <li><div class="big">채점</div><span>따로 만든 프로그램 둘</span><p>증명서의 모든 줄에서 백의 모든 응수를 직접 두어 봅니다. 하나라도 빠지면 떨어집니다. 두 번째 채점기는 무작위로 뽑은 줄을 다시 봅니다.</p></li>
+  <li><div class="big">증명</div><span>흑의 수 3,277,908개</span><p>채점 방법이 옳다는 것까지 수학 증명 검사기 Coq로 확인했습니다. 믿어야 하는 것은 오목 규칙과 Coq뿐입니다.</p></li>
+ </ol>
+ <p style="margin-top:28px;font-size:15px">2026년 12월. 증명 프로그램과 이 페이지는 AI(Claude Code)와 함께 만들었습니다.</p>
+</div></section>
+
+<script src="engine.js"></script>
+<script>
+{
+const N = 11, $ = (id) => document.getElementById(id), board = $('board');
+const name = (c) => String.fromCharCode(97 + c % N) + (Math.floor(c / N) + 1);
+const HOW = ['다섯을 이었습니다', '4를 이어 갑니다', '막지 않으면 바로 지는 수', '이길 길을 준비하는 수'];
+let w = null, moves = [60], how = [], mode = '', plan = null, pick = -1, cursor = 49, wins = 0, message = null, hinted = -1;
+
+// ---------- the proven side (WebAssembly) ----------
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const give = (b) => { const at = w.input(b.length); new Uint8Array(w.memory.buffer).set(b, at); };
+async function load() {
+  const { instance } = await WebAssembly.instantiate(bytes(ENGINE.wasm), { wasi_snapshot_preview1: new Proxy({}, { get: () => () => 0 }) });
+  w = instance.exports; w._initialize();
+  give(bytes(ENGINE.net)); if (!w.loadNet()) throw Error('net');
+  const book = bytes(ENGINE.book); give(book); if (!w.loadBook()) throw Error('book');
+  readBook(book);
+}
+const set = () => { w.clear(); moves.forEach((c, i) => w.put(c, i % 2)); };
+const five = () => {                                  // the five or more stones through the last move, if any
+  const s = new Set(moves.filter((_, i) => i % 2 === (moves.length - 1) % 2)), c = moves.at(-1), y = Math.floor(c / N), x = c % N;
+  for (const [dy, dx] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const row = [c];
+    for (const g of [1, -1]) for (let r = y + g * dy, q = x + g * dx; r >= 0 && r < N && q >= 0 && q < N && s.has(r * N + q); r += g * dy, q += g * dx) row.push(r * N + q);
+    if (row.length >= 5) return row;
+  }
+  return null;
+};
+const empty = () => [...Array(N * N).keys()].filter((c) => !moves.includes(c));
+const unknown = (c) => moves.length === 1 && Math.max(Math.abs(c % N - 5), Math.abs(Math.floor(c / N) - 5)) === 1;
+const over = () => moves.length > 4 && five();
+// `left` tells for every position of the book how many preparing (quiet) moves black still needs at most.
+const left = new Map(), B = (N * N + 7) >> 3;
+const SYM = [...Array(8).keys()].map((k) => [...Array(N * N).keys()].map((c) => {
+  let r = Math.floor(c / N), q = c % N; if (k & 1) r = N - 1 - r; if (k & 2) q = N - 1 - q; return k & 4 ? q * N + r : r * N + q; }));
+const key = (list) => SYM.map((m) => { const b = new Uint8Array(2 * B); list.forEach((c, i) => { const x = m[c]; b[(i % 2 ? B : 0) + (x >> 3)] |= 1 << (x & 7); }); return String.fromCharCode(...b); }).reduce((a, b) => (b < a ? b : a));
+function readBook(b) {
+  const head = new TextDecoder('latin1').decode(b.subarray(0, 200)), at = head.indexOf('\ndata\n') + 6;
+  for (let i = at, n = 0; i < b.length; i += 2 * B + 1, n++) left.set(String.fromCharCode(...b.subarray(i, i + 2 * B)), parseInt(ENGINE.left[n], 36));
+}
+const quietAfter = (c) => left.get(key([...moves, c])) ?? 0;                      // white's reply c: 0 = black wins by threats alone
+const quietLeft = () => Math.max(0, ...empty().map(quietAfter));
+
+// ---------- play ----------
+function white(c) {
+  if (!w || over() || moves.includes(c) && mode !== 'map') return;
+  message = null; hinted = -1;
+  if (unknown(c)) { message = ['여기는 아직 모릅니다', '가운데 돌에 바로 붙이는 여덟 자리는 증명하지 못했습니다. 흑이 이기는지, 백이 비길 수 있는지 모릅니다. 다른 곳에 두어 보세요.']; draw(); return; }
+  if (mode === 'map') { pick = pick === c ? -1 : c; draw(); return; }
+  moves.push(c); set();
+  const a = w.answer(20000000);
+  if (a < 0) { message = ['답을 찾지 못했습니다', `이런 일은 없어야 합니다. 수순: ${moves.map(name).join(' ')}`]; draw(); return; }
+  moves.push(a & 255); how.push(a >> 8);
+  if (over()) wins++;
+  plan = null; draw();
+}
+function undo() { if (moves.length > 1) { moves.length -= 2; how.pop(); } message = null; plan = null; pick = hinted = -1; draw(); }
+function again() { moves = [60]; how = []; message = null; plan = null; pick = hinted = -1; mode = ''; draw(); }
+function hint() {                                     // the reply that costs black the most
+  const free = empty().filter((c) => !unknown(c)), quiet = free.map(quietAfter), most = Math.max(...quiet); let best = -1, value = -1;
+  set();
+  free.forEach((c, i) => {
+    if (quiet[i] < most) return;
+    let v = Math.random();
+    if (!most) { w.put(c, 1); const a = w.answer(3000000); v += a < 0 ? 9e9 : (a >> 8) * 1e7 + Math.min(w.effort(), 9e6); w.del(c, 1); }
+    if (v > value) { value = v; best = c; }
+  });
+  hinted = best; message = [`${name(best)}에 두어 보세요`, '흑이 이기기까지 가장 손이 많이 가는 응수입니다. 그래도 결과는 바뀌지 않습니다.']; draw();
+}
+function makePlan() {                                 // black's answer to every reply of white
+  plan = new Map(); const todo = empty().filter((c) => !unknown(c)), mine = plan; set();
+  (function some() {
+    if (mine !== plan) return;
+    const t = performance.now(); set();
+    while (todo.length && performance.now() - t < 24) { const c = todo.shift(); w.put(c, 1); const a = w.answer(20000000); w.del(c, 1); if (a >= 0) plan.set(c, a & 255); }
+    draw(); if (todo.length) setTimeout(some);
+  })();
+}
+
+// ---------- drawing ----------
+const X = (c) => c % N + 1.1, Y = (c) => Math.floor(c / N) + 1.1;
+const stone = (c, black, extra = '', o = 1) => `<g ${extra} opacity="${o}"><ellipse cx="${X(c) + .05}" cy="${Y(c) + .08}" rx=".45" ry=".44" fill="#000" opacity=".28"/><circle cx="${X(c)}" cy="${Y(c)}" r=".45" fill="url(#${black ? 'b' : 'w'})"/></g>`;
+const label = (c, s, fill, size = .36) => `<text x="${X(c)}" y="${Y(c)}" font-size="${size}" font-weight="600" fill="${fill}">${s}</text>`;
+function draw() {
+  let s = '<defs><radialGradient id="b" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#5d574d"/><stop offset=".5" stop-color="#1b1813"/><stop offset="1" stop-color="#090806"/></radialGradient><radialGradient id="w" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#f6f1e6"/><stop offset="1" stop-color="#cfc5b1"/></radialGradient></defs>';
+  for (let i = 0; i < N; i++) {
+    const k = i + 1.1, b = i % 10 ? .035 : .07;
+    s += `<path d="M1.1 ${k}H11.1M${k} 1.1V11.1" stroke="var(--line)" stroke-width="${b}" stroke-linecap="square"/><text x="${k}" y=".36" font-size=".36" fill="var(--ink)">${String.fromCharCode(97 + i)}</text><text x=".34" y="${k}" font-size=".36" fill="var(--ink)">${i + 1}</text>`;
+  }
+  s += `<circle cx="${X(60)}" cy="${Y(60)}" r=".1" fill="var(--line)"/>`;
+  const end = over(), last = moves.at(-1);
+  if (mode === 'map' && plan && !end) {
+    const count = new Map(); plan.forEach((m) => count.set(m, (count.get(m) ?? 0) + 1));
+    const target = plan.get(pick) ?? (count.has(pick) ? pick : -1);
+    plan.forEach((m, c) => { if (!count.has(c)) s += `<circle cx="${X(c)}" cy="${Y(c)}" r="${m === target ? .2 : .1}" fill="#fffdf6" stroke="var(--line)" stroke-width=".04"/>`; });
+    if (plan.has(pick)) s += `<path d="M${X(pick)} ${Y(pick)}L${X(target)} ${Y(target)}" stroke="var(--mark)" stroke-width=".1"/>` + stone(pick, false);
+    count.forEach((n, m) => { if (m !== pick) s += stone(m, true, '', target < 0 || m === target ? .92 : .35) + label(m, n, '#fff'); });
+  }
+  moves.forEach((c, i) => { s += stone(c, i % 2 === 0, i >= moves.length - 2 && moves.length > 1 ? 'class="new"' : ''); if ($('nums').getAttribute('aria-pressed') === 'true') s += label(c, i + 1, i % 2 ? '#1a140a' : '#fff'); });
+  if (moves.length > 1 && !end) s += `<circle cx="${X(last)}" cy="${Y(last)}" r=".5" fill="none" stroke="var(--mark)" stroke-width=".08"/>`;
+  if (end) s += `<path d="M${X(Math.min(...end))} ${Y(Math.min(...end))}L${X(Math.max(...end))} ${Y(Math.max(...end))}" stroke="var(--mark)" stroke-width=".16" stroke-linecap="round"/>`;
+  if (!end) for (const c of empty()) {
+    if (unknown(c)) s += `<circle cx="${X(c)}" cy="${Y(c)}" r=".32" fill="var(--wood)" stroke="var(--mark)" stroke-width=".06"/>` + label(c, '?', 'var(--mark)', .42);
+    if (c === hinted) s += `<circle cx="${X(c)}" cy="${Y(c)}" r=".36" fill="#fffdf6" stroke="var(--mark)" stroke-width=".09"/>`;
+    if (c === cursor && board.matches(':focus-visible')) s += `<rect x="${X(c) - .46}" y="${Y(c) - .46}" width=".92" height=".92" fill="none" stroke="var(--mark)" stroke-width=".06"/>`;
+    s += `<rect class="hit" data-c="${c}" x="${X(c) - .5}" y="${Y(c) - .5}" width="1" height="1" rx=".5"/>`;
+  }
+  board.innerHTML = s;
+  words(end);
+  for (const id of ['undo', 'again']) $(id).disabled = !w || moves.length < 2;
+  $('hint').disabled = $('map').disabled = !w || !!end;
+  $('map').setAttribute('aria-pressed', mode === 'map'); $('again').className = end ? 'main' : '';
+  $('line').textContent = moves.length > 1 ? `수순  ${moves.map(name).join(' ')}` : '';
+}
+function words(end) {
+  let h, t;
+  if (!w) return;
+  if (message) [h, t] = message;
+  else if (end) { h = `흑이 ${moves.length}수 만에 이겼습니다`; t = wins > 1 ? `지금까지 ${wins}판 모두 흑이 이겼습니다. 무르기를 눌러 다른 수를 찾아보세요.` : '무르기를 눌러 다른 수를 찾아보세요. 어디로 바꾸어도 흑에게는 이기는 답이 있습니다.'; }
+  else if (mode === 'map') {
+    const n = new Set(plan?.values()).size;
+    if (plan?.has(pick)) { h = `백 ${name(pick)}에는 흑 ${name(plan.get(pick))}`; t = '다시 “흑의 답 모두 보기”를 눌러 끄면 이어서 둘 수 있습니다.'; }
+    else { h = `백의 ${plan?.size ?? 0}가지 수에 답 ${n}가지`; t = '검은 돌은 흑이 둘 자리, 숫자는 그 답 하나로 해결되는 백의 수입니다. 자리를 누르면 서로 짝인 수를 보여 줍니다.'; }
+  }
+  else if (moves.length === 1) { h = '어디에 두시겠습니까'; t = '빨간 물음표는 아직 증명하지 못한 자리입니다. 나머지 112곳에서는 흑이 반드시 이깁니다.'; }
+  else {
+    const k = how.at(-1), q = quietLeft();
+    h = `흑 ${name(moves.at(-1))}`;
+    t = `${HOW[k]}입니다. `.replace('갑니다입니다', '갑니다') + (q ? `백이 아무리 잘 버텨도 흑이 준비하는 수는 앞으로 ${q}번이면 충분합니다. 그다음부터 백은 막기만 하다가 집니다.` : '이제 백은 막기만 하다가 집니다.');
+  }
+  $('head').textContent = h; $('text').textContent = t;
+}
+
+// ---------- controls ----------
+board.addEventListener('click', (e) => {              // by position: the picture may be redrawn between press and release
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(board.getScreenCTM().inverse()), x = Math.round(p.x - 1.1), y = Math.round(p.y - 1.1);
+  if (x >= 0 && x < N && y >= 0 && y < N) { cursor = y * N + x; white(cursor); }
+});
+board.addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -N, ArrowDown: N }[e.key];
+  if (d) { const n = cursor + d; if (n >= 0 && n < N * N && (Math.abs(d) > 1 || Math.floor(n / N) === Math.floor(cursor / N))) cursor = n; e.preventDefault(); draw(); }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); white(cursor); }
+});
+let framed = false;                                   // a mouse press also focuses the board: redrawing then would swallow the click
+for (const e of ['focus', 'blur']) board.addEventListener(e, () => { const f = board.matches(':focus-visible'); if (f !== framed) { framed = f; draw(); } });
+$('undo').onclick = undo; $('again').onclick = again; $('hint').onclick = () => { mode = ''; pick = -1; hint(); };
+$('map').onclick = () => { mode = mode === 'map' ? '' : 'map'; message = null; pick = hinted = -1; if (mode) makePlan(); else plan = null; draw(); };
+$('nums').onclick = () => { const on = $('nums').getAttribute('aria-pressed') !== 'true'; $('nums').setAttribute('aria-pressed', on); draw(); };
+
+const start = (old) => {
+  if (Array.isArray(old?.moves)) { moves = old.moves; how = old.how; wins = old.wins; }
+  draw();
+  load().then(draw).catch((e) => { $('head').textContent = '증명을 불러오지 못했습니다'; $('text').textContent = `이 브라우저가 WebAssembly를 막고 있을 수 있습니다. (${e.message})`; });
+};
+window.claude?.hot?.snapshot?.(() => ({ moves, how, wins }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

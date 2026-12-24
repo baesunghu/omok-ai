@@ -16,12 +16,13 @@ and the engine as the jobs. The engine is only a compass: every win comes from t
 <state>.book, and at the end prove --known <state>.book --cert ... and check decide.
 The state is saved every two minutes; the same command goes on where it stopped.
 """
-import argparse, glob, json, os, re, subprocess, sys, tempfile, threading, time
+import argparse, glob, json, os, re, signal, subprocess, sys, tempfile, threading, time
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("state"); ap.add_argument("moves", nargs="+"); ap.add_argument("--batch", required=True); ap.add_argument("--net", required=True)
 ap.add_argument("--guide", required=True); ap.add_argument("--engine", required=True); ap.add_argument("--known", default="")
 ap.add_argument("--size", type=int, default=11); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--hours", type=float, default=1)
+ap.add_argument("--also", default="", help="moves of Black to try in the first position besides those of the engine")
 ap.add_argument("--quick", type=float, default=0.8, help="seconds of the prover for each reply"); ap.add_argument("--long", type=float, default=6, help="seconds for a position that is looked at closely")
 a = ap.parse_args()
 N, NC, B = a.size, a.size ** 2, (a.size ** 2 + 7) // 8
@@ -235,6 +236,13 @@ done = lambda: root.won if isinstance(root, Choice) else root.open is not None a
 t0 = time.time(); jobs = 0; log = open(a.state + ".log", "a")
 def say(s): print(s, flush=True); log.write(s + "\n"); log.flush()
 
+also = [cell(m) for m in a.also.split() if isinstance(root, Choice) and all(cell(m) != w.moves[-1] for w in root.ways)]
+halt = False
+def quit(*_):
+    global halt
+    halt = True                                   # the workers finish their jobs, then everything is saved
+signal.signal(signal.SIGINT, quit); signal.signal(signal.SIGTERM, quit)
+
 def report():
     memo = {}; x = root
     if isinstance(x, Choice):
@@ -248,7 +256,12 @@ def report():
 def worker(easy):
     global jobs
     eng = Engine()
-    while not done() and time.time() - t0 < a.hours * 3600:
+    while also and not halt:
+        with lock: c = also.pop() if also else None
+        if c is None: break
+        v = eng.ask(root.moves + [c], 8, 2)
+        with lock: root.ways.append(All(root.moves + [c], -v[0][1] if v else 0))
+    while not done() and not halt and time.time() - t0 < a.hours * 3600:
         with lock:
             j = pick(root, {}, [], easy)
             if j: j[1].busy = True
