@@ -1,0 +1,55 @@
+Coq run of 2026-12-24 (The Coq Proof Assistant 8.18.0, OCaml 4.14.1, Linux x86-64, 4 runs in parallel)
+Every line below: Coq accepted build/Won_<reply>.v, i.e. the theorem that Black wins after 1.f6 and this reply.
+
+1.f6 b1: accepted, 99s of processor time, 433 MB
+1.f6 d1: accepted, 118s of processor time, 436 MB
+1.f6 c3: accepted, 124s of processor time, 438 MB
+1.f6 e1: accepted, 130s of processor time, 438 MB
+1.f6 a1: accepted, 127s of processor time, 438 MB
+1.f6 b2: accepted, 136s of processor time, 438 MB
+1.f6 c1: accepted, 141s of processor time, 439 MB
+1.f6 c2: accepted, 140s of processor time, 440 MB
+1.f6 d2: accepted, 147s of processor time, 440 MB
+1.f6 e2: accepted, 148s of processor time, 441 MB
+1.f6 f1: accepted, 161s of processor time, 443 MB
+1.f6 f2: accepted, 158s of processor time, 443 MB
+1.f6 e3: accepted, 149s of processor time, 443 MB
+1.f6 d4: accepted, 163s of processor time, 445 MB
+1.f6 f3: accepted, 162s of processor time, 448 MB
+1.f6 e4: accepted, 185s of processor time, 451 MB
+1.f6 d3: accepted, 186s of processor time, 451 MB
+1.f6 f4: accepted, 270s of processor time, 466 MB
+
+Main.v: accepted. Print Assumptions for both theorems lists only the primitive integers and arrays of the Coq library:
+  PArray.array PArray.default PArray.default_set PArray.get PArray.get_make PArray.get_out_of_bounds 
+  PArray.get_set_other PArray.get_set_same PArray.length PArray.length_set PArray.make PArray.set PrimInt63.add 
+  PrimInt63.eqb PrimInt63.int PrimInt63.land PrimInt63.leb PrimInt63.lor PrimInt63.lsl PrimInt63.lsr 
+  PrimInt63.ltb PrimInt63.lxor PrimInt63.mul PrimInt63.sub PrimInt63.tail0 Uint63.add_spec Uint63.eqb_correct 
+  Uint63.eqb_refl Uint63.land_spec Uint63.leb_spec Uint63.lor_spec Uint63.lsl_spec Uint63.lsr_spec 
+  Uint63.ltb_spec Uint63.lxor_spec Uint63.of_to_Z Uint63.sub_spec 
+
+SHA-256 of the files that were checked:
+25078649f0b6949c6a7a4ec6b86b6323d08b4a4d9ccad4bb3453dfd2c46092bb  Game.v
+83a49b546ae3ebf59e1b4b06a21b4230536e663afc9efbb3ff41a5f939578e15  Bits.v
+3dc6ba78f874e8142ba1be74deaf2fc83b84e0548a85294be2f0d749113e95f1  Symmetry.v
+9a017595f140aaf417c95c2c9a2796a5609b9bc628016bd192ba95212a7914eb  Checker.v
+968e2a8aa178c4b489c728430013c55b157d020a840c711b3f45f0ed3e2ff762  Start.v
+c00184811a2b30c3f66b4d0b94c7b79c8eaff9a4b75d4520d3ad2d069df8d24f  Main.v
+ee12875070f151eae40abe02a190d9d29fdeeb79dd71b157b51da83c345feb9e  moves/a1.xz
+a86359de67ea84c2c905a9bed9fae1c8841fccb6194d1d0644346b35653600d7  moves/b1.xz
+f68fc6e7037b1483c860b3e7edf9edd6d88922253fb99f553fdc620488282ae3  moves/b2.xz
+17c3189ef0ddea5d3c9893130a3053bb11aabbf31ef9651d533811e0f644872f  moves/c1.xz
+17c25d797389cd69834231eb6113901db7648143a4074f3ebcbdc32f36696a09  moves/c2.xz
+9d56ab8719caab6d8e324beba49f3ad90c1d039ad55aecf89a67a985e89c319b  moves/c3.xz
+f812b20d8a532fe7a1f8310d322063c14eecdffab631497a2e90b1e5cb96d3f2  moves/d1.xz
+e81b9677b92b1ab0259e00a19514430f12b360a09813a03e6adfbcf456a52069  moves/d2.xz
+bdab4684e7d4dd6f3b179a2f39e68dc7dc8e8ea8dd6caa70cc5759c22e44fd85  moves/d3.xz
+4e97e9facb7d5e74d5d3a0ababfe0af4c22b010fa743973786fa4a58ede89f48  moves/d4.xz
+848ebe30eb6fd2bd931e5dfbb6125fa9b6d272cdbd18b6bc12f7629458ec035d  moves/e1.xz
+a1cc96a8f6070682b7cba440d30eb8208d988cf6769beb5cd1529c7321b73cda  moves/e2.xz
+ade292681d8d0af01007a7d0f732f319e6ee1c82696a927693721ce0f639e270  moves/e3.xz
+af1cd553fa9e6ff0b93cdaa0676fddded16f2ee1019589ac4512a3b78aa80da3  moves/e4.xz
+4e327cfc022ae8fdff1bdfa475f5a52d072b4d5baadaea3ac62a3dda98dd2d32  moves/f1.xz
+8d67ecc533520a1bdf00299776f6eb7b6ec911c8841fe0d967262e8218ba8bcb  moves/f2.xz
+945b15849eccc72b48cb2039468ad3d9edec1ddad84b441dba50b315b3fbd669  moves/f3.xz
+c94751fe2dd461a53512b3a7363e77504d52caf3e688ceeaa5b44643a1f634ab  moves/f4.xz

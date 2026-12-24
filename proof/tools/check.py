@@ -3,6 +3,8 @@
     python check.py file.cert            check every line
     python check.py file.cert --sample 300   check 300 random lines (for large files)
 
+PyPy (pypy3 check.py file.cert) does the same several times faster.
+
 A certificate line says: "in this position the attacker, to move, plays m". The line is right if after m EVERY legal
 reply of the defender leaves a position that the attacker wins
   (1) by continuous fours, or
@@ -37,24 +39,25 @@ THROUGH = [[w for w in WINDOWS if w >> c & 1] for c in range(NC)]
 SYM = [[((c, r) if t else (r, c))[0] * N + ((c, r) if t else (r, c))[1] for r0 in range(N) for c0 in range(N)
         for r, c in [(N - 1 - r0 if a else r0, N - 1 - c0 if b else c0)]] for t in (0, 1) for a in (0, 1) for b in (0, 1)]
 bits = lambda x: [c for c in range(NC) if x >> c & 1]
+ones = int.bit_count if hasattr(int, "bit_count") else lambda x: bin(x).count("1")    # number of 1 bits; PyPy has no bit_count
 
 def five(s, c): return any(w & ~s == 0 for w in THROUGH[c])               # does side s have five in a row through c?
 def completes(s, o):                                                      # cells where side s completes a five
     out = 0
     for w in WINDOWS:
-        if not w & o and (w & s).bit_count() == 4: out |= w & ~s
+        if not w & o and ones(w & s) == 4: out |= w & ~s
     return out
 
 @lru_cache(maxsize=2_000_000)
 def fours(a, d):                                                          # attacker to move: win by continuous fours?
     if completes(a, d): return True
     must = completes(d, a)
-    if must.bit_count() > 1: return False
+    if ones(must) > 1: return False
     for w in WINDOWS:
-        if w & d or (w & a).bit_count() != 3: continue
+        if w & d or ones(w & a) != 3: continue
         e = w & ~a; x = e & -e
         for m, r in ((x, e ^ x), (e ^ x, x)):                             # play m, the defender must answer r
-            if (not must or m == must) and (completes(a | m, d).bit_count() > 1 or fours(a | m, d | r)): return True
+            if (not must or m == must) and (ones(completes(a | m, d)) > 1 or fours(a | m, d | r)): return True
     return False
 
 def look(a, d):                                                           # the certificate's move in this position
@@ -75,7 +78,7 @@ def follow(a, d, extra, done):                                            # atta
     return ok
 
 def replies(a, d, extra, done):                                           # defender to move: does every reply lose?
-    if (a | d).bit_count() == NC: return False                            # the board is full: a draw
+    if ones(a | d) == NC: return False                            # the board is full: a draw
     for c in range(NC):
         s = 1 << c
         if (a | d) & s: continue
