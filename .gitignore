@@ -95,3 +95,11 @@
 # --- 2026-12-24: proof engine for the "does black win on 11x11?" question ---
 !/proof/
 /proof/build/
+# Coq products and the move lists that proof/formal/moves.py unpacks
+/proof/formal/*.vo
+/proof/formal/*.vok
+/proof/formal/*.vos
+/proof/formal/*.glob
+/proof/formal/.*.aux
+/proof/formal/.*.cache
+/proof/formal/build/

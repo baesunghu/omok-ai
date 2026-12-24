@@ -1,8 +1,11 @@
-// Training records for the guide network: for every examined position, how much work each move cost.
+// Training records for the guide network: for every examined position, how much work each move cost and whether the
+// threat search decided it.
 //
-// Record (fixed size): side to move (0 attacker, 1 defender), solved, cell[NC] (0 empty, 1 attacker, 2 defender),
-// shape codes u16[2][NC], then per cell: status (0 no information, 1 attacker wins after this move, 2 still open)
-// and log2 of the work spent on it, times 8. Read by tools/train_guide.py.
+// Record (fixed size): flags, result, cell[NC] (0 empty, 1 attacker, 2 defender), shape codes u16[2][NC], then per
+// cell: status (0 no information, 1 attacker wins after this move, 2 still open) and log2 of the work spent on it,
+// times 8.
+//   flags   1: defender to move, 64: one of three such positions was kept (weight 3), 128: "result & 2" is valid
+//   result  1: won, 2: the threat search won (defender to move: it won after a pass)
 #pragma once
 #include "quiet.hpp"
 
@@ -20,9 +23,14 @@ inline bool writeLesson(std::ofstream& out, const Quiet& q, Eval& ev, uint32_t i
         cost[c.move] = (uint8_t)std::min(255.f, 8 * std::log2(1 + y.spent));
         seen++; won += y.pn == 0;
     }
-    if (x.isAnd ? !won : seen < 2 && !won) return false;
+    const bool moves = x.isAnd ? won > 0 : seen > 1 || won;
+    // no label if the search did not run: result taken from a book, or a five to stop
+    const bool ran = x.isAnd ? !fives<ATT>(p).any() : x.nch || x.how == Quiet::BY_THREATS;
+    const bool sampled = !moves && p.key[0] % 3 == 0;
+    if (!moves && !(ran && sampled)) return false;
     ev.set(p, *q.net);
-    uint8_t head[2] = {x.isAnd, (uint8_t)(x.pn == 0)}, cell[NC];
+    const uint8_t head[2] = {(uint8_t)(x.isAnd | (sampled ? 64 : 0) | (ran ? 128 : 0)), (uint8_t)((x.pn == 0) | ((x.isAnd ? x.passWins : x.how == Quiet::BY_THREATS) ? 2 : 0))};
+    uint8_t cell[NC];
     for (int c = 0; c < NC; c++) cell[c] = (uint8_t)(p.at(c) + 1);
     out.write((char*)head, 2); out.write((char*)cell, NC); out.write((char*)ev.raw, sizeof ev.raw);
     out.write((char*)status, NC); out.write((char*)cost, NC);
@@ -35,10 +43,9 @@ inline size_t writeLessons(std::ofstream& out, const Quiet& q) {
     Eval ev; size_t count = 0;
     while (!todo.empty()) {
         auto [id, p] = todo.back(); todo.pop_back();
-        if (seen[id]) continue;
-        seen[id] = 1;
         const auto& x = q.node[id];
-        if (!x.nch) continue;
+        if (seen[id] || !x.expanded) continue;
+        seen[id] = 1;
         count += writeLesson(out, q, ev, id, p);
         for (uint32_t i = x.ch; i < x.ch + x.nch; i++) if (q.child[i].node) { Pos d = p; d.put(q.child[i].move, x.isAnd ? DEF : ATT); todo.push_back({q.child[i].node, Quiet::canonical(d)}); }
     }

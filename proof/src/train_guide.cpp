@@ -2,10 +2,11 @@
 //
 //   train_guide <out.net> --channels 32 --blocks 5 --epochs 6 [--seconds S] [--threads T] [--init old.net] data.bin ...
 //
-// Loss (same as tools/train_guide.py):
+// Loss:
 //   score map        softmax over the empty cells, target = the quiet attacker move(s) that won
 //   log2(work) maps  Huber loss where the search has the answer; where it gave up, only predictions BELOW the work
 //                    already spent are punished
+//   threats map      logistic loss of its log-sum: did the threat search win?
 // Back-propagation uses the same scatter scheme as Guide::Conv: every active input touches its 9 output cells.
 #include "guide.hpp"
 #include <chrono>
@@ -15,8 +16,10 @@
 using namespace gp;
 
 constexpr int P0 = Guide::PLANES, M = Guide::MAPS, S = Guide::S, CELLS = S * S;
-struct Record { uint8_t side, solved, cell[NC]; uint8_t raw[4 * NC]; uint8_t status[NC], cost[NC]; };
+struct Record { uint8_t flags, result, cell[NC]; uint8_t raw[4 * NC]; uint8_t status[NC], cost[NC]; };
 static_assert(sizeof(Record) == 2 + 7 * NC);
+static int sideOf(const Record& r) { return r.flags & 1; }
+static float labelWeight(const Record& r) { return r.flags & 128 ? r.flags & 64 ? 3.f : 1.f : 0.f; }
 
 struct Shape { size_t w, b; int in, out; bool conv; };       // offsets into the parameter vector
 static int C = 32, B = 5;
@@ -32,7 +35,7 @@ static void layout() {
 // Convolution weights are kept as [in][tap][out] while training and written as [tap][in][out].
 static void save(const std::string& file, const std::vector<float>& p) {
     std::ofstream f(file, std::ios::binary);
-    int32_t h[4] = {0x31444947, P0, C, B}; f.write((char*)h, 16);
+    int32_t h[4] = {0x32444947, P0, C, B}; f.write((char*)h, 16);
     for (auto& s : layer) {
         if (s.conv) for (int t = 0; t < 9; t++) for (int i = 0; i < s.in; i++) f.write((char*)&p[s.w + (size_t)((i * 9 + t) * s.out)], 4 * s.out);
         else f.write((char*)&p[s.w], 4 * s.in * s.out);
@@ -41,20 +44,26 @@ static void save(const std::string& file, const std::vector<float>& p) {
 }
 static bool load(const std::string& file, std::vector<float>& p) {
     std::ifstream f(file, std::ios::binary); int32_t h[4]{}; f.read((char*)h, 16);
-    if (!f || h[0] != 0x31444947 || h[1] != P0) return false;
+    const int maps = h[0] == 0x32444947 ? M : 3;             // the first version had no threats map
+    if (!f || (h[0] != 0x31444947 && maps == 3) || h[1] != P0) return false;
     C = h[2]; B = h[3]; layout(); p.assign(count, 0);
     for (auto& s : layer) {
         if (s.conv) for (int t = 0; t < 9; t++) for (int i = 0; i < s.in; i++) f.read((char*)&p[s.w + (size_t)((i * 9 + t) * s.out)], 4 * s.out);
-        else f.read((char*)&p[s.w], 4 * s.in * s.out);
-        if (s.b != count && (s.conv || &s == &layer[layer.size() - 2])) f.read((char*)&p[s.b], 4 * s.out);
+        else for (int i = 0; i < s.in; i++) f.read((char*)&p[s.w + (size_t)(i * M)], 4 * maps);
+        if (s.conv || &s == &layer[layer.size() - 2]) f.read((char*)&p[s.b], 4 * (s.conv ? s.out : maps));
     }
+    if (maps == 3) p[layer[layer.size() - 2].b + 3] = -std::log((float)NC);
     return (bool)f;
 }
 
 static int turnCell(int c, int k) { int r = c / N, q = c % N; if (k & 4) std::swap(r, q); if (k & 1) r = N - 1 - r; if (k & 2) q = N - 1 - q; return r * N + q; }
 static int padded(int c) { return (c / N + 1) * S + c % N + 1; }
 
-struct Stats { double ce = 0, n = 0, top1 = 0, top3 = 0, top5 = 0, eA = 0, nA = 0, eB = 0, nB = 0, open = 0, below = 0; };
+struct Stats {
+    double ce = 0, n = 0, top1 = 0, top3 = 0, top5 = 0, eA = 0, nA = 0, eB = 0, nB = 0, open = 0, below = 0;
+    double bce = 0, nT = 0, won = 0, lost = 0, wonLow = 0, lostLow = 0;      // threats: low = predicted chance under 5 %
+    void add(const Stats& o) { for (size_t i = 0; i < sizeof(Stats) / sizeof(double); i++) ((double*)this)[i] += ((const double*)&o)[i]; }
+};
 
 struct Worker {
     std::vector<float> grad, plane, act;                     // act: x0, then per block relu(x), conv1, relu, conv2 ... kept for the way back
@@ -89,8 +98,9 @@ struct Worker {
         }
     }
 
-    // One record: forward, loss, and (if train) gradient. wCe, wReg: weights of the two loss parts.
-    void run(const std::vector<float>& p, const Record& r, int sym, bool train, float wCe, float wReg) {
+    // One record: forward, loss, and (if train) gradient. wCe, wReg, wThr: weights of the three loss parts.
+    void run(const std::vector<float>& p, const Record& r, int sym, bool train, float wCe, float wReg, float wThr) {
+        const int side = sideOf(r);
         static const auto counts = [] { std::vector<uint8_t> t(4096 * 8, 0); for (int x = 0; x < 4096; x++) for (int d = 0; d < 12; d += 3) t[(size_t)(x * 8 + (x >> d & 7))]++; return t; }();
         const size_t size = (size_t)(CELLS * C);
         plane.assign((size_t)(CELLS * P0), 0);
@@ -99,7 +109,7 @@ struct Worker {
         for (int c = 0; c < NC; c++) {
             const int d = turnCell(c, sym); float* a = &plane[(size_t)(padded(d) * P0)];
             empty[d] = r.cell[c] == 0; status[d] = r.status[c]; cost[d] = (float)r.cost[c] / 8;
-            a[2] = 1; a[3] = r.side;
+            a[2] = 1; a[3] = (float)side;
             if (r.cell[c]) { a[r.cell[c] - 1] = 1; continue; }
             for (int k = 1; k < 8; k++) { a[3 + k] = counts[(size_t)(raw[0][c] * 8 + k)]; a[10 + k] = counts[(size_t)(raw[1][c] * 8 + k)]; }
         }
@@ -128,16 +138,16 @@ struct Worker {
 
         // loss
         float g[NC][M]{};
-        const int map = r.side ? 2 : 1;
+        const int map = side ? 2 : 1;
         for (int c = 0; c < NC; c++) {
             if (!status[c]) continue;
             float e = out[c][map] - cost[c];
-            if (status[c] == 1) { (r.side ? st.eB : st.eA) += std::fabs(e); (r.side ? st.nB : st.nA)++; }
+            if (status[c] == 1) { (side ? st.eB : st.eA) += std::fabs(e); (side ? st.nB : st.nA)++; }
             else { st.open++; st.below += e < 0; if (e > 0) e = 0; }
             g[c][map] = wReg * std::clamp(e, -1.f, 1.f);
         }
         int winners = 0; for (int c = 0; c < NC; c++) winners += status[c] == 1;
-        if (!r.side && winners) {
+        if (!side && winners) {
             float hi = -1e30f, sum = 0; for (int c = 0; c < NC; c++) if (empty[c]) hi = std::max(hi, out[c][0]);
             for (int c = 0; c < NC; c++) if (empty[c]) sum += std::exp(out[c][0] - hi);
             float best = -1e30f;
@@ -148,6 +158,14 @@ struct Worker {
             }
             int rank = 0; for (int c = 0; c < NC; c++) rank += empty[c] && out[c][0] > best;
             st.n++; st.top1 += rank < 1; st.top3 += rank < 3; st.top5 += rank < 5;
+        }
+        if (const float weight = labelWeight(r); weight > 0) {
+            float hi = -1e30f, sum = 0; for (int c = 0; c < NC; c++) if (empty[c]) hi = std::max(hi, out[c][3]);
+            for (int c = 0; c < NC; c++) if (empty[c]) sum += std::exp(out[c][3] - hi);
+            const float logit = hi + std::log(std::max(sum, 1e-30f)), q = 1 / (1 + std::exp(-logit)); const bool won = r.result & 2;
+            for (int c = 0; c < NC; c++) if (empty[c]) g[c][3] = wThr * weight * (q - (float)won) * std::exp(out[c][3] - hi) / sum;
+            st.bce += weight * (won ? std::log1p(std::exp(-logit)) : std::log1p(std::exp(logit))); st.nT += weight;
+            (won ? st.won : st.lost) += weight; if (q < 0.05f) (won ? st.wonLow : st.lostLow) += weight;
         }
         if (!train) return;
 
@@ -204,7 +222,7 @@ int main(int argc, char** argv) {
     else {
         layout(); p.assign(count, 0); std::normal_distribution<float> normal;
         for (size_t k = 0; k + 2 < layer.size(); k++) { auto& s = layer[k]; const float sd = std::sqrt(2.f / (float)(9 * s.in)) * (k == 0 ? 0.5f : k % 2 ? 1.f : 0.1f); for (size_t i = s.w; i < s.b; i++) p[i] = sd * normal(rng); }
-        const float b[M] = {0, 14, 10}; for (int m = 0; m < M; m++) p[layer[layer.size() - 2].b + (size_t)m] = b[m];
+        const float b[M] = {0, 14, 10, -std::log((float)NC)}; for (int m = 0; m < M; m++) p[layer[layer.size() - 2].b + (size_t)m] = b[m];
     }
     std::printf("%zu records, %zu held out, %zu parameters, %d threads\n", train.size(), test.size(), count, threads); std::fflush(stdout);
 
@@ -213,9 +231,11 @@ int main(int argc, char** argv) {
     auto parallel = [&](auto&& f) { std::vector<std::thread> t; for (int i = 0; i < threads; i++) t.emplace_back([&, i] { f(i); }); for (auto& x : t) x.join(); };
     auto report = [&](const char* name) {
         for (auto& x : w) x.st = {};
-        parallel([&](int k) { for (size_t i = (size_t)k; i < test.size(); i += (size_t)threads) w[(size_t)k].run(p, data[test[i]], 0, false, 0, 0); });
-        Stats s; for (auto& x : w) { s.ce += x.st.ce; s.n += x.st.n; s.top1 += x.st.top1; s.top3 += x.st.top3; s.top5 += x.st.top5; s.eA += x.st.eA; s.nA += x.st.nA; s.eB += x.st.eB; s.nB += x.st.nB; s.open += x.st.open; s.below += x.st.below; }
-        std::printf("%s winner top-1 %.3f top-3 %.3f top-5 %.3f loss %.3f | log2 work error: attacker %.2f, reply %.2f, open below %.2f\n", name, s.top1 / s.n, s.top3 / s.n, s.top5 / s.n, s.ce / s.n, s.eA / std::max(1., s.nA), s.eB / std::max(1., s.nB), s.below / std::max(1., s.open)); std::fflush(stdout);
+        parallel([&](int k) { for (size_t i = (size_t)k; i < test.size(); i += (size_t)threads) w[(size_t)k].run(p, data[test[i]], 0, false, 0, 0, 0); });
+        Stats s; for (auto& x : w) s.add(x.st);
+        auto per = [](double a, double b) { return a / std::max(1., b); };
+        std::printf("%s winner top-1 %.3f top-3 %.3f top-5 %.3f loss %.3f | log2 work error: attacker %.2f, reply %.2f, open below %.2f | threats loss %.3f, under 5%%: %.3f of the wins, %.3f of the rest\n", name,
+            per(s.top1, s.n), per(s.top3, s.n), per(s.top5, s.n), per(s.ce, s.n), per(s.eA, s.nA), per(s.eB, s.nB), per(s.below, s.open), per(s.bce, s.nT), per(s.wonLow, s.won), per(s.lostLow, s.lost)); std::fflush(stdout);
     };
     std::vector<float> m1(count, 0), m2(count, 0), g(count);
     auto t0 = std::chrono::steady_clock::now(); auto seconds = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
@@ -225,11 +245,11 @@ int main(int argc, char** argv) {
         if (t % perEpoch == 0) std::shuffle(train.begin(), train.end(), rng);
         const uint32_t* id = &train[(size_t)(t % perEpoch * batch)];
         const int sym = (int)(rng() % 8); t++;
-        long nCe = 0, nReg = 0;
-        for (int i = 0; i < batch; i++) { const Record& r = data[id[i]]; int won = 0, seen = 0; for (uint8_t s : r.status) { won += s == 1; seen += s != 0; } nCe += !r.side && won; nReg += seen; }
-        const float wCe = 1.f / (float)std::max(1L, nCe), wReg = 1.f / (float)std::max(1L, nReg);
+        long nCe = 0, nReg = 0; float nThr = 0;
+        for (int i = 0; i < batch; i++) { const Record& r = data[id[i]]; int won = 0, seen = 0; for (uint8_t s : r.status) { won += s == 1; seen += s != 0; } nCe += !sideOf(r) && won; nReg += seen; nThr += labelWeight(r); }
+        const float wCe = 1.f / (float)std::max(1L, nCe), wReg = 1.f / (float)std::max(1L, nReg), wThr = 1.f / std::max(1.f, nThr);
         std::atomic<int> next{0};
-        parallel([&](int k) { auto& x = w[(size_t)k]; std::fill(x.grad.begin(), x.grad.end(), 0.f); for (int i; (i = next.fetch_add(8)) < batch; ) for (int j = i; j < std::min(i + 8, batch); j++) x.run(p, data[id[j]], (sym + j) & 7, true, wCe, wReg); });
+        parallel([&](int k) { auto& x = w[(size_t)k]; std::fill(x.grad.begin(), x.grad.end(), 0.f); for (int i; (i = next.fetch_add(8)) < batch; ) for (int j = i; j < std::min(i + 8, batch); j++) x.run(p, data[id[j]], (sym + j) & 7, true, wCe, wReg, wThr); });
         double norm = 0;
         for (size_t i = 0; i < count; i++) { float s = 0; for (auto& x : w) s += x.grad[i]; g[i] = s; norm += (double)s * s; }
         const float clip = (float)std::min(1.0, 1 / (std::sqrt(norm) + 1e-9));

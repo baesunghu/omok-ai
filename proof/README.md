@@ -64,8 +64,10 @@ build/prove11 --guide net/guide11.net --seconds 600 --threads 4 --book my.book -
 | `src/guide.hpp`, `quiet.hpp` | 안내 신경망, 조용한 수 탐색 |
 | `src/cert.hpp`, `certify.hpp` | 수첩과 증명서 |
 | `src/prove.cpp`, `check.cpp` | 실행 프로그램: 증명기, 채점기 |
-| `src/train.cpp`, `lessons.cpp`, `tools/train_guide.py` | 학습: 위협 표, 신경망용 자료 만들기, 신경망 학습(JAX) |
+| `src/train.cpp`, `lessons.cpp`, `train_guide.cpp` | 학습: 위협 표, 신경망용 자료 만들기, 안내 신경망 |
+| `tools/campaign.py` | 백의 응수마다 문제를 나누어 오래 돌리고, 이어서 돌리는 도구 |
 | `tools/check.py` | 읽기 쉽게 쓴 두 번째 채점기 |
+| `formal/` | 세 번째 채점기: 채점기가 옳다는 것 자체를 Coq로 증명했다 |
 | `net/` | 학습된 표와 신경망 |
 | `books/` | 채점기를 통과한 증명의 수첩 |
 | `tests/` | `test_core.cpp`(모양·구역을 단순한 코드와 비교), `test_check.py`(채점기가 틀린 증명서를 거부하는지) |

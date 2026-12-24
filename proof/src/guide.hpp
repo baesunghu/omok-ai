@@ -1,11 +1,13 @@
 // The guide: a small convolutional network that predicts how much work it costs to prove a win after each move.
 // Like the tables in net.hpp it only decides what to look at first; a wrong guess wastes time but cannot make a
-// proof wrong. Trained by tools/train_guide.py on the prover's own searches.
+// proof wrong. Trained by train_guide.cpp on the prover's own searches.
 //
 // Input: 18 planes per cell (stones, side to move, number of directions with each shape class for both sides).
 // Body:  3x3 convolution, then residual blocks  x += conv(relu(conv(relu(x)))), no normalisation.
-// Output: 3 maps  0 score of a quiet attacker move (higher = more likely to be the one that wins)
+// Output: 4 maps  0 score of a quiet attacker move (higher = more likely to be the one that wins)
 //                 1 log2 of the work after an attacker move,  2 log2 of the work after a defender reply
+//                 3 threats: sigmoid(log(sum of exp over the empty cells)) = chance that the threat search succeeds,
+//                   with the defender to move: chance that it succeeds if the defender passes
 //
 // Activations are about half zeros, so each non-zero input is added to its 9 output cells ("scatter"); that keeps
 // all accumulators of one input cell in registers. Works for every board size.
@@ -47,7 +49,7 @@ struct Floats {
 };
 
 struct Guide {
-    static constexpr int PLANES = 18, MAPS = 3, S = N + 2;       // S: board with a border of one cell
+    static constexpr int PLANES = 18, MAPS = 4, S = N + 2;       // S: board with a border of one cell
     struct Conv {
         int in = 0, out = 0;
         Floats w; std::vector<float> bias;           // w: [pass][in][tap][PASS * W]
@@ -92,7 +94,7 @@ struct Guide {
         std::ifstream f(file, std::ios::binary);
         int32_t h[4]{};
         f.read((char*)h, 16);
-        if (!f || h[0] != 0x31444947 || h[1] != PLANES || h[2] % 32) return false;   // "GID1"
+        if (!f || h[0] != 0x32444947 || h[1] != PLANES || h[2] % 32) return false;   // "GID2"
         auto get = [&](size_t n) { std::vector<float> v(n); f.read((char*)v.data(), (std::streamsize)(4 * n)); return v; };
         const int c = h[2];
         conv.assign(1 + 2 * (size_t)h[3], {});
@@ -103,7 +105,7 @@ struct Guide {
         return true;
     }
 
-    struct Out { float map[MAPS][NC]; };
+    struct Out { float map[MAPS][NC]; float threats; };
     // ev must be set for p.
     void run(const Pos& p, const Eval& ev, bool defToMove, Out& out) const {
         static const auto counts = [] { std::vector<std::array<uint8_t, 8>> t(4096); for (int x = 0; x < 4096; x++) { t[(size_t)x].fill(0); for (int d = 0; d < 12; d += 3) t[(size_t)x][x >> d & 7]++; } return t; }();
@@ -135,6 +137,10 @@ struct Guide {
             for (int i = 0; i < C; i++) if (a[i] > 0) { mean[(size_t)i] += a[i]; for (int m = 0; m < MAPS; m++) out.map[m][c] += a[i] * head[(size_t)(i * MAPS + m)]; }
         }
         for (int m = 0; m < MAPS; m++) { float s = 0; for (int i = 0; i < C; i++) s += mean[(size_t)i] / NC * pool[(size_t)(i * MAPS + m)]; for (int c = 0; c < NC; c++) out.map[m][c] += s; }
+        float top = -1e30f, sum = 0;
+        for (int c = 0; c < NC; c++) if (p.empty(c)) top = std::max(top, out.map[3][c]);
+        for (int c = 0; c < NC; c++) if (p.empty(c)) sum += std::exp(out.map[3][c] - top);
+        out.threats = 1 / (1 + std::exp(-top) / std::max(sum, 1e-30f));
     }
 };
 

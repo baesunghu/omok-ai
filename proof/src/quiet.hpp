@@ -24,6 +24,7 @@ struct QuietTune {                                   // effort only
     uint64_t winWork = 30000;                        // threat search at an attacker node
     uint64_t passWork = 60000;                       // threat search after a pass
     uint64_t foeWork = 1000;                         // does the defender win by threats?
+    float sure = 0.5f, least = 0.02f;                // with a guide: only the part chance / sure of these limits, at least `least`
     int maxMoves = 14;                               // quiet moves considered at an attacker node
     int reach = 3;                                   // ... within this distance of a stone
     // With a guide network, L = predicted log2(work): pn = 2^(L - unit), dn = 2^(dnOr - L) or 2^(dnAnd - L)
@@ -33,14 +34,12 @@ struct QuietTune {                                   // effort only
     // An attacker node that has resisted w work is expected to need at least doubt * w more, whatever its estimates
     // say. Without this the search pours everything into one line whose estimates stay too optimistic.
     float doubt = 1;
-    float trust = 1;                                 // TODO describe
-    int focus = 0; float share = 1;                               // defender nodes: work on the hardest reply until it is solved
 };
 inline QuietTune qt;
 
 struct Quiet {
     enum How : uint8_t { OPEN, BY_THREATS, BY_MOVES };
-    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; float spent, first; };   // spent: work below it, first: pn when it was created
+    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; float spent; };   // spent: work below it
     struct Child { uint32_t node, pn, dn; uint8_t move; };
     std::vector<Node> node{1};
     std::vector<Child> child{1};
@@ -71,7 +70,7 @@ struct Quiet {
     static uint64_t keyOf(const Pos& canon, bool isAnd) { return canon.key[0] ^ (isAnd ? DEF_TO_MOVE : 0); }
     uint32_t get(uint64_t key, bool isAnd, uint32_t pn, uint32_t dn) {
         auto [it, neu] = index.try_emplace(key, (uint32_t)node.size());
-        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0, 0, (float)pn});
+        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0, 0});
         return it->second;
     }
 
@@ -94,11 +93,14 @@ struct Quiet {
         p.empties().each([&](int c) { lo = std::min(lo, ev.afterReply(c)); });
         return lo;
     }
+    uint64_t limit(uint64_t work, const Guide::Out& o) const { return guide ? (uint64_t)((float)work * std::clamp(o.threats / qt.sure, qt.least, 1.f)) : work; }
     void evalOr(Threat& t, Pos& p, Leaf& r) {
         if (known && known->find(p, nullptr)) { r.verdict = 1; r.how = BY_MOVES; return; }
         Pat q; patterns<ATT>(p, q);
         Cells foe; addCells(q.foe, foe);
-        if (t.solve(p, qt.winWork) > 0) {
+        Guide::Out o;
+        if (guide) { t.ev.set(p, *net); guide->run(p, t.ev, false, o); }
+        if (t.solve(p, limit(qt.winWork, o)) > 0) {
             r.verdict = 1; r.how = BY_THREATS;
             r.zone = t.proof(p, nullptr).z[1]; r.hasZone = true;
             return;
@@ -111,12 +113,10 @@ struct Quiet {
             if (!occ.any()) cand.set(N / 2 * N + N / 2);     // the first move goes to the centre
             distinct(p, cand);
         }
-        t.ev.set(p, *net);
         if (guide) {
-            Guide::Out o; guide->run(p, t.ev, false, o);
             float top = -1e9f; cand.each([&](int c) { top = std::max(top, o.map[0][c]); });
             cand.each([&](int c) { float L = o.map[1][c] + qt.score * (top - o.map[0][c]); r.kids.push_back({0, power(L - qt.unit), power(qt.dnOr - L), (uint8_t)c}); });
-        } else cand.each([&](int c) {
+        } else t.ev.set(p, *net), cand.each([&](int c) {
             p.put(c, ATT); t.ev.push(p, c);
             int v = worstReply(t.ev, p);
             t.ev.pop(); p.del(c, ATT);
@@ -131,18 +131,18 @@ struct Quiet {
         if (!eachBit(q.foe, [](int, int) { return false; })) { r.verdict = -1; return; }
         Cells reply; addCells(q.five, reply);
         if (reply.count() > 1) { r.verdict = 1; r.how = BY_THREATS; return; }
+        Guide::Out o;
+        if (guide) { t.ev.set(p, *net); guide->run(p, t.ev, true, o); }
         if (!reply.any()) {
-            if (t.solve(p, qt.passWork) > 0) { r.passWins = true; reply = t.proof(p, nullptr).z[1]; }
+            if (t.solve(p, limit(qt.passWork, o)) > 0) { r.passWins = true; reply = t.proof(p, nullptr).z[1]; }
             else reply = p.empties();
             Pos s = p.swapped();
             if (t.solve(s, qt.foeWork) > 0) { r.verdict = -1; return; }
             distinct(p, reply);
         }
-        t.ev.set(p, *net);
         if (guide) {
-            Guide::Out o; guide->run(p, t.ev, true, o);
             reply.each([&](int c) { float L = o.map[2][c]; r.kids.push_back({0, power(L - qt.unit), power(qt.dnAnd - L), (uint8_t)c}); });
-        } else reply.each([&](int c) { int v = t.ev.afterReply(c); r.kids.push_back({0, Threat::pnOf(v), Threat::dnOf(v), (uint8_t)c}); });
+        } else t.ev.set(p, *net), reply.each([&](int c) { int v = t.ev.afterReply(c); r.kids.push_back({0, Threat::pnOf(v), Threat::dnOf(v), (uint8_t)c}); });
         if (r.kids.empty()) { r.verdict = r.passWins ? 1 : -1; r.how = BY_MOVES; }
     }
 
@@ -160,21 +160,16 @@ struct Quiet {
             uint32_t u = x.isAnd ? dn : pn, v = x.isAnd ? pn : dn;
             if (v == 0) continue;
             k.open++; hi = std::max(hi, v); lo = std::min(lo, u); all += v;
-            // Moves: cheapest first. Replies: all have to lose, so take the hardest and stay with it; sharing the effort
-            // between several hard replies would solve none of them. Other threads (busy) look elsewhere first.
+            // Moves: the one expected to win with the least work. Replies: the one most likely to refute the move.
+            // Other threads (busy) look elsewhere first.
             uint64_t eff = (uint64_t)u * (1 + busy) + busy * 4;
-            if (x.isAnd && qt.focus == 1) eff = ((uint64_t)INF << 8) - ((uint64_t)pn << 8) / (1 + busy) + std::min(dn, 255u);
-            if (x.isAnd && qt.focus == 2) {
-                const float e = c.node ? node[c.node].first : (float)c.pn, s = c.node ? std::exp2(-qt.unit) * node[c.node].spent : 0;
-                eff = (uint64_t)(1e12f / (e / std::pow(std::max(1.f, s / e), qt.share) / (float)(1 + busy)));
-            }
             if (eff < bestU) { bestU = eff; k.best = i; }
         }
         if (k.best < 0) lo = INF;
         else if (lo == 0) hi = INF;
         else if (x.isAnd && qt.sum > 0) hi = (uint32_t)std::min((float)INF - 1, (float)hi + qt.sum * (float)(all - hi));
         else hi = std::min(INF, hi + (uint32_t)(k.open - 1));
-        if (!x.isAnd && lo && lo < INF) lo = std::max(lo, (uint32_t)std::min((float)INF - 1, qt.doubt * std::pow(std::exp2(-qt.unit) * x.spent, qt.trust) * std::pow(x.first, 1 - qt.trust)));
+        if (!x.isAnd && lo && lo < INF) lo = std::max(lo, (uint32_t)std::min((float)INF - 1, qt.doubt * std::exp2(-qt.unit) * x.spent));
         if (x.isAnd) { x.dn = lo; x.pn = hi; } else { x.pn = lo; x.dn = hi; }
         if (x.pn == 0 && x.how == OPEN) x.how = BY_MOVES;
         return k;
