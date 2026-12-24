@@ -1,5 +1,4 @@
-(* BEING CHECKED, NOT PROVEN YET (24 December 2026): on the 11 x 11 board the first player wins freestyle gomoku.
-   Coq has not run the checker on all the lists that this file needs.
+(* THE RESULT: on the 11 x 11 board the first player wins freestyle gomoku.
 
    What the words mean is written in Game.v: the rules, black_wins, after, winning_strategy.
    (holds in the last theorem is explained at the beginning of Value.v.)

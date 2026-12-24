@@ -19,7 +19,7 @@ case "$*" in
     centre) lists=$(all f6); last=Centre.v ;;
     *) lists=$*; last= ;;
 esac
-for f in Game Value Bits Symmetry Checker Position; do echo "$f.v"; coq $f.v; done
+for f in Game Value Examples Bits Symmetry Checker Position; do echo "$f.v"; coq $f.v; done
 python3 moves.py unpack $lists
 printf '%s\n' $lists | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'one {}'
 if [ -n "$last" ]; then echo "$last"; coq $last; fi
