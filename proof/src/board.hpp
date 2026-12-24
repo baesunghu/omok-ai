@@ -4,7 +4,7 @@
 //
 // A position is stored by line: every row, column and diagonal of length >= 5 has one 16-bit word per side. All
 // pattern questions (which cells complete a five, make a four, ...) are answered for all lines at once with bit
-// operations on those words (patterns.hpp); compilers turn the loops into SIMD code. Nothing is cached in the
+// operations on those words (fours.hpp); compilers turn the loops into SIMD code. Nothing is cached in the
 // position, so placing and removing a stone is just flipping a few bits.
 #pragma once
 #include <algorithm>

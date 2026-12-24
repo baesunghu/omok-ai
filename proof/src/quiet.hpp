@@ -33,12 +33,14 @@ struct QuietTune {                                   // effort only
     // An attacker node that has resisted w work is expected to need at least doubt * w more, whatever its estimates
     // say. Without this the search pours everything into one line whose estimates stay too optimistic.
     float doubt = 1;
+    float trust = 1;                                 // TODO describe
+    int focus = 0; float share = 1;                               // defender nodes: work on the hardest reply until it is solved
 };
 inline QuietTune qt;
 
 struct Quiet {
     enum How : uint8_t { OPEN, BY_THREATS, BY_MOVES };
-    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; float spent; };   // spent: work below it
+    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; float spent, first; };   // spent: work below it, first: pn when it was created
     struct Child { uint32_t node, pn, dn; uint8_t move; };
     std::vector<Node> node{1};
     std::vector<Child> child{1};
@@ -69,7 +71,7 @@ struct Quiet {
     static uint64_t keyOf(const Pos& canon, bool isAnd) { return canon.key[0] ^ (isAnd ? DEF_TO_MOVE : 0); }
     uint32_t get(uint64_t key, bool isAnd, uint32_t pn, uint32_t dn) {
         auto [it, neu] = index.try_emplace(key, (uint32_t)node.size());
-        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0, 0});
+        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0, 0, (float)pn});
         return it->second;
     }
 
@@ -82,6 +84,10 @@ struct Quiet {
         Cells zone; bool hasZone = false;            // attacker node won by threats: replies outside it lose as well
     };
     static uint32_t power(float x) { return (uint32_t)std::max(1.f, std::exp2(std::min(x, 20.f))); }
+    // In a symmetric position mirror images of a move are the same move: keep the first of each kind.
+    static void distinct(const Pos& p, Cells& c) {
+        for (int k = 1; k < 8; k++) if (p.key[k] == p.key[0]) { Cells rest = c; rest.each([&](int x) { int y = G.sym[k][x]; if (y != x && c.has(y) && c.has(x)) c.clr(std::max(x, y)); }); }
+    }
     // Worst case over the defender's replies of the learned "attacker still wins by threats" estimate.
     static int worstReply(const Eval& ev, const Pos& p) {
         int lo = 1 << 30;
@@ -102,6 +108,8 @@ struct Quiet {
         if (!foe.any()) {
             Cells occ = p.st[0] | p.st[1];
             p.empties().each([&](int c) { bool near = false; occ.each([&](int s) { near |= G.dist[c][s] <= qt.reach; }); if (near) cand.set(c); });
+            if (!occ.any()) cand.set(N / 2 * N + N / 2);     // the first move goes to the centre
+            distinct(p, cand);
         }
         t.ev.set(p, *net);
         if (guide) {
@@ -128,6 +136,7 @@ struct Quiet {
             else reply = p.empties();
             Pos s = p.swapped();
             if (t.solve(s, qt.foeWork) > 0) { r.verdict = -1; return; }
+            distinct(p, reply);
         }
         t.ev.set(p, *net);
         if (guide) {
@@ -151,14 +160,21 @@ struct Quiet {
             uint32_t u = x.isAnd ? dn : pn, v = x.isAnd ? pn : dn;
             if (v == 0) continue;
             k.open++; hi = std::max(hi, v); lo = std::min(lo, u); all += v;
-            uint64_t eff = (uint64_t)u * (1 + busy) + busy * 4;   // other threads look elsewhere first
+            // Moves: cheapest first. Replies: all have to lose, so take the hardest and stay with it; sharing the effort
+            // between several hard replies would solve none of them. Other threads (busy) look elsewhere first.
+            uint64_t eff = (uint64_t)u * (1 + busy) + busy * 4;
+            if (x.isAnd && qt.focus == 1) eff = ((uint64_t)INF << 8) - ((uint64_t)pn << 8) / (1 + busy) + std::min(dn, 255u);
+            if (x.isAnd && qt.focus == 2) {
+                const float e = c.node ? node[c.node].first : (float)c.pn, s = c.node ? std::exp2(-qt.unit) * node[c.node].spent : 0;
+                eff = (uint64_t)(1e12f / (e / std::pow(std::max(1.f, s / e), qt.share) / (float)(1 + busy)));
+            }
             if (eff < bestU) { bestU = eff; k.best = i; }
         }
         if (k.best < 0) lo = INF;
         else if (lo == 0) hi = INF;
         else if (x.isAnd && qt.sum > 0) hi = (uint32_t)std::min((float)INF - 1, (float)hi + qt.sum * (float)(all - hi));
         else hi = std::min(INF, hi + (uint32_t)(k.open - 1));
-        if (!x.isAnd && lo && lo < INF) lo = std::max(lo, (uint32_t)std::min((float)INF - 1, qt.doubt * std::exp2(-qt.unit) * x.spent));
+        if (!x.isAnd && lo && lo < INF) lo = std::max(lo, (uint32_t)std::min((float)INF - 1, qt.doubt * std::pow(std::exp2(-qt.unit) * x.spent, qt.trust) * std::pow(x.first, 1 - qt.trust)));
         if (x.isAnd) { x.dn = lo; x.pn = hi; } else { x.pn = lo; x.dn = hi; }
         if (x.pn == 0 && x.how == OPEN) x.how = BY_MOVES;
         return k;
@@ -241,6 +257,29 @@ struct Quiet {
             }
         }
         if (known) for (auto& l : known->lines) book.lines.insert(l);
+    }
+
+    // Prints where the effort went: for every node the children with the most work, down to `depth`.
+    void show(int depth) const { std::printf("\n"); show(root, rootPos, depth, 0, "start"); }
+    void show(uint32_t id, const Pos& p, int depth, int level, const std::string& name) const {
+        const Node& x = node[id];
+        std::vector<std::pair<float, uint32_t>> k; int won = 0, lost = 0;
+        for (uint32_t i = x.ch; i < x.ch + x.nch; i++) {
+            const Child& c = child[i]; const uint32_t pn = c.node ? node[c.node].pn : c.pn, dn = c.node ? node[c.node].dn : c.dn;
+            won += pn == 0; lost += dn == 0;
+            if (c.node) k.push_back({node[c.node].spent, i});
+        }
+        std::printf("%*s%s: %s, %.1fM work", level * 2, "", name.c_str(), x.pn == 0 ? "won" : x.dn == 0 ? "given up" : "open", x.spent / 1e6);
+        if (x.nch) std::printf(", %s %d won %d given up %d open", x.isAnd ? "replies" : "moves", won, lost, x.nch - won - lost);
+        std::printf("\n");
+        if (level >= depth || x.pn == 0) return;
+        std::sort(k.rbegin(), k.rend());
+        for (size_t i = 0; i < k.size() && i < 5; i++) {
+            const Child& c = child[k[i].second];
+            if (k[i].first < 0.02f * node[root].spent) break;
+            Pos q = p; q.put(c.move, x.isAnd ? DEF : ATT);
+            show(c.node, canonical(q), depth, level + 1, (x.isAnd ? "reply " : "move ") + cellName(c.move));
+        }
     }
 
     // p: attacker to move unless defToMove. Returns +1 proven, -1 given up (nothing left to try), 0 stopped.

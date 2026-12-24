@@ -53,9 +53,8 @@ struct Certificate {
         auto it = lines.find(key(p, k));
         return it == lines.end() ? NONE : G.sym[G.symInv[k]][it->second.move];
     }
-    // Reads a file written by write(); returns the "start" moves through `start`. Zones are not stored.
-    bool read(const std::string& file, std::string* attacker = nullptr, std::string* start = nullptr) {
-        std::ifstream in(file, std::ios::binary);
+    // Reads what write() has written; returns the "start" moves through `start`. Zones are not stored.
+    bool read(std::istream& in, std::string* attacker = nullptr, std::string* start = nullptr) {
         std::string l; size_t n = 0;
         if (!std::getline(in, l) || l != "gomoku-certificate 1") return false;
         while (std::getline(in, l) && l != "data") {
@@ -69,6 +68,11 @@ struct Certificate {
         while (n-- && in.read(s.data(), 2 * BYTES) && in.read(&m, 1)) lines.try_emplace(s, Entry{(uint8_t)m, {}});
         return (bool)in;
     }
+#ifndef __wasi__                                     // no files in the browser
+    bool read(const std::string& file, std::string* attacker = nullptr, std::string* start = nullptr) {
+        std::ifstream in(file, std::ios::binary);
+        return read(in, attacker, start);
+    }
     void write(const std::string& file, const std::string& attacker, const std::string& start) const {
         std::vector<const std::pair<const std::string, Entry>*> v;
         for (auto& x : lines) v.push_back(&x);
@@ -77,6 +81,7 @@ struct Certificate {
         o << "gomoku-certificate 1\nsize " << N << "\nattacker " << attacker << "\nstart " << start << "\nlines " << v.size() << "\ndata\n";
         for (auto* x : v) { o.write(x->first.data(), (std::streamsize)x->first.size()); o.write((const char*)&x->second.move, 1); }
     }
+#endif
 };
 
 }  // namespace gp

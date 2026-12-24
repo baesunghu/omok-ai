@@ -71,8 +71,7 @@ struct Net {
         }
         for (int x = 0; x < NCODE; x++) for (int y = 0; y < NCODE; y++) attack[x * NCODE + y] = (int16_t)(32 * (own[x] + foe[y]));
     }
-    bool load(const std::string& file) {
-        std::ifstream in(file, std::ios::binary);
+    bool load(std::istream& in) {
         Net t; int32_t b = 0;
         in.read((char*)&b, 4); t.bias = b;
         for (auto* v : {&t.value, &t.reply, &t.attack}) in.read((char*)v->data(), (std::streamsize)(v->size() * 2));
@@ -80,12 +79,15 @@ struct Net {
         *this = t;
         return true;
     }
+#ifndef __wasi__                                     // no files in the browser
+    bool load(const std::string& file) { std::ifstream in(file, std::ios::binary); return load(in); }
     void save(const std::string& file) const {
         std::ofstream o(file, std::ios::binary);
         int32_t b = bias;
         o.write((const char*)&b, 4);
         for (auto* v : {&value, &reply, &attack}) o.write((const char*)v->data(), (std::streamsize)(v->size() * 2));
     }
+#endif
 };
 
 // Codes and value sum of a position, kept up to date while stones are placed and taken back.
