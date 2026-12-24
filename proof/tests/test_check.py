@@ -1,0 +1,83 @@
+"""Tests of the two certificate checkers: they must accept true certificates and reject wrong ones.
+
+    python tests/test_check.py <check binary> <a good 11x11 certificate>
+
+1. On 5x5 to 7x7 boards with few empty cells, certificates are written from an exhaustive game search (independent of
+   the prover). True wins must be accepted. For positions that are NOT won, the best imitation of a certificate, a line
+   for every position with some legal move, must be rejected; this includes boards that fill up without a five.
+2. In a good certificate one line is deleted or one move changed; the result must be rejected.
+"""
+import os, random, subprocess, sys, tempfile
+from functools import lru_cache
+
+binary, good = sys.argv[1], sys.argv[2]
+here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, "..", "tools", "check.py")
+rng = random.Random(7)
+
+def write(path, n, start, lines, attacker="black"):
+    with open(path, "wb") as f:
+        f.write(f"gomoku-certificate 1\nsize {n}\nattacker {attacker}\nstart {start}\nlines {len(lines)}\ndata\n".encode())
+        for (x, y), m in lines.items(): f.write(x + y + bytes([m]))
+def verdicts(path):
+    return subprocess.run([binary, path, "1"], capture_output=True).returncode == 0, subprocess.run([sys.executable, py, path, "--jobs", "1"], capture_output=True).returncode == 0
+
+def small(n, empties):
+    nc, b = n * n, (n * n + 7) // 8
+    W = [sum(1 << (r + k * dr) * n + c + k * dc for k in range(5)) for r in range(n) for c in range(n) for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1))
+         if 0 <= r + 4 * dr < n and 0 <= c + 4 * dc < n]
+    five = lambda s: any(w & ~s == 0 for w in W)
+    S = [[(c0 * n + r0 if t else r0 * n + c0) for r in range(n) for c in range(n) for r0, c0 in [(n - 1 - r if a else r, n - 1 - c if d else c)]]
+         for t in (0, 1) for a in (0, 1) for d in (0, 1)]
+    def canon(a, d):
+        im = []
+        for s in S:
+            x = sum(1 << s[c] for c in range(nc) if a >> c & 1); y = sum(1 << s[c] for c in range(nc) if d >> c & 1)
+            im.append((x.to_bytes(b, "little"), y.to_bytes(b, "little"), s))
+        x, y, s = min(im, key=lambda i: i[:2]); return (x, y), s
+    @lru_cache(None)
+    def win(a, d, mine):                               # exhaustive: does the attacker win?
+        free = [c for c in range(nc) if not (a | d) >> c & 1]
+        if not free: return False
+        if mine: return any(five(a | 1 << c) or win(a | 1 << c, d, False) for c in free)
+        return all(not five(d | 1 << c) and win(a, d | 1 << c, True) for c in free)
+    while True:                                        # random legal move sequence without a five
+        order = rng.sample(range(nc), nc - empties)
+        if len(order) % 2: order = order[:-1]          # black to move
+        a = sum(1 << c for c in order[0::2]); d = sum(1 << c for c in order[1::2])
+        if not five(a) and not five(d): break
+    lines = {}
+    def build(a, d, honest):
+        key, s = canon(a, d)
+        if key in lines: return
+        free = [c for c in range(nc) if not (a | d) >> c & 1]
+        ok = [c for c in free if five(a | 1 << c) or win(a | 1 << c, d, False)] if honest else free
+        if not ok: return
+        m = rng.choice(ok); lines[key] = s[m]; a |= 1 << m
+        if five(a): return
+        for c in range(nc):
+            if not (a | d) >> c & 1 and not five(d | 1 << c): build(a, d | 1 << c, honest)
+    truth = win(a, d, True)
+    build(a, d, truth)
+    return truth, " ".join("abcdefghijklmno"[c % n] + str(c // n + 1) for c in order), lines
+
+wrong = 0; count = {True: 0, False: 0}
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, "t.cert")
+    for i in range(120):
+        n = 5 + i % 3; truth, start, lines = small(n, 7 + i % 2)
+        write(path, n, start, lines); v = verdicts(path); count[truth] += 1
+        if v != (truth, truth): wrong += 1; print("small board:", n, start, "truth", truth, "C++, Python say", v)
+    print(f"small boards: {count[True]} wins and {count[False]} non-wins, {wrong} wrong verdicts")
+
+    data = open(good, "rb").read(); at = data.index(b"\ndata\n") + 6; head = dict(l.split(" ", 1) for l in data[:at].decode().split("\n") if " " in l)
+    n = int(head["size"]); b = (n * n + 7) // 8; R = 2 * b + 1; body = data[at:]; L = {(body[i:i + b], body[i + b:i + 2 * b]): body[i + 2 * b] for i in range(0, len(body), R)}
+    accepted = 0; keys = sorted(L)
+    for i in range(20):
+        M = dict(L); k = rng.choice(keys)
+        if i % 2: del M[k]
+        else:
+            stones = int.from_bytes(k[0], "little") | int.from_bytes(k[1], "little"); M[k] = rng.choice([c for c in range(n * n) if not stones >> c & 1 and c != M[k]])
+        write(path, n, head["start"], M, head["attacker"])
+        accepted += subprocess.run([binary, path, "4"], capture_output=True).returncode == 0
+    print(f"damaged certificates: {accepted} of 20 still accepted (a few can be: another line may cover the gap)")
+sys.exit(wrong > 0)

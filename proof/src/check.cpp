@@ -152,6 +152,7 @@ struct Board {
     bool replies(std::vector<int>& extra) {
         int five = -1; bool two = false;                     // cells where the attacker completes a five next
         windowsWith(4, [&](size_t w) { int c = hole(w); if (five >= 0 && five != c) two = true; five = c; return !two; });
+        if (std::find(at.begin(), at.end(), -1) == at.end()) return fail("the board is full: a draw", 0);
         for (int c = 0; c < NC; c++) {
             if (at[(size_t)c] >= 0) continue;
             put(c, 1);

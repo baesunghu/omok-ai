@@ -75,6 +75,7 @@ def follow(a, d, extra, done):                                            # atta
     return ok
 
 def replies(a, d, extra, done):                                           # defender to move: does every reply lose?
+    if (a | d).bit_count() == NC: return False                            # the board is full: a draw
     for c in range(NC):
         s = 1 << c
         if (a | d) & s: continue
