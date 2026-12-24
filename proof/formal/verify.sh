@@ -13,7 +13,7 @@ one() {
     coq build/Moves_$f.v && coq build/Won_$f.v && echo "$what, checked by Coq in $((SECONDS - t)) s" || { echo "1.f6 $1: FAILED"; exit 255; }
 }
 export -f coq one
-for f in Game Bits Symmetry Checker Start Except; do echo "$f.v"; coq $f.v; done
+for f in Game Value Bits Symmetry Checker Start Except; do echo "$f.v"; coq $f.v; done
 python3 moves.py unpack "$@"
 names=${*:-$(ls moves | sed 's/\.xz$//')}
 printf '%s\n' $names | xargs -P "${JOBS:-$(nproc)}" -I{} bash -c 'one {}'

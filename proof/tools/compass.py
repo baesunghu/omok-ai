@@ -13,7 +13,7 @@ import argparse, json, os, signal, sys, threading, time
 from rapfi import Board, Engine
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("state"); ap.add_argument("moves", nargs="+"); ap.add_argument("--engine", required=True); ap.add_argument("--size", type=int, default=11)
+ap.add_argument("state"); ap.add_argument("moves", nargs="*"); ap.add_argument("--engine", required=True); ap.add_argument("--size", type=int, default=11)
 ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--minutes", type=float, default=10); ap.add_argument("--seconds", type=float, default=1, help="for each position")
 ap.add_argument("--best", type=int, default=6, help="moves that the engine names in each position")
 a = ap.parse_args()

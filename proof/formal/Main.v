@@ -1,7 +1,7 @@
-(* The results. What the words mean is written in Game.v: the rules, black_wins, winning_strategy.
+(* The results. What the words mean is written in Game.v: the rules, black_wins, winning_strategy. (holds is in Value.v.)
    Cells are (row, column) from 0 to 10. The centre is (5, 5) = f6. *)
 From Coq Require Import ZArith List Bool Lia.
-Require Import Game Symmetry Except.
+Require Import Game Value Symmetry Except.
 Require Won_a1 Won_b1 Won_b2 Won_c1 Won_c2 Won_c3 Won_d1 Won_d2 Won_d3 Won_d4 Won_e1 Won_e2 Won_e3 Won_e4 Won_f1 Won_f2 Won_f3 Won_f4 Won_e5_g5_e7 Won_f7_g5_e7.
 Import ListNotations.
 Open Scope Z_scope.
@@ -113,7 +113,15 @@ Proof.
   - exact (Won_e5_g5_e7.enough E).
 Qed.
 
+(* THEOREM 5. What the game can be worth. Black can always force at least a draw. And either he can force a win, or White
+   can force at least a draw, but not both: 11 x 11 is a win for Black or a draw. (This one needs no computer.) *)
+Theorem win_for_black_or_draw :
+  (exists c, legal empty_board c /\ holds Black (place empty_board c Black)) /\
+  ((black_wins empty_board /\ ~ holds White empty_board) \/ (holds White empty_board /\ ~ black_wins empty_board)).
+Proof. exact (conj black_holds (win_or_draw empty_board)). Qed.
+
 Print Assumptions black_wins_unless_white_touches.
 Print Assumptions two_replies_are_left.
 Print Assumptions white_has_to_play_e7.
 Print Assumptions two_positions_are_left.
+Print Assumptions win_for_black_or_draw.
