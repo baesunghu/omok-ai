@@ -177,7 +177,7 @@
 | `11x11_v2/kaggle/` | 통제 실험을 Kaggle GPU에서 돌린 실행기 |
 | `11x11_v2/web/` | 브라우저 대국판 (`site/`) 과 ONNX 내보내기 스크립트 |
 | `15x15/` | 15x15 실행 폴더: `run_config.py`, 학습 실행 `_restart_train15.py`, Rapfi 지도학습(에폭 0) 스크립트 |
-| [`proof/`](proof/README.md) | **11×11 자유룰 오목은 먼저 두는 흑이 반드시 이긴다는 증명**: 증명기, 채점기, Coq 형식 증명 ([보고서](docs/PROOF_11x11.md)). 신경망 학습과는 별개 |
+| [`proof/`](proof/README.md) | **11×11 자유룰 오목은 먼저 두는 흑이 반드시 이긴다는 증명**은 저장소 [gomoku-11x11-proof](https://github.com/baesunghu/gomoku-11x11-proof)로 옮겼다. 여기에는 [안내](docs/PROOF_11x11.md)만 남아 있다 |
 | [`archive/`](archive/README.md) | 한 번 쓰고 끝난 스크립트 (기록용) |
 | `cpp_mcts/` | C++ MCTS 엔진과 depth-2 minimax 기준선 |
 | `festival/` | 축제 영상 소스(HTML)와 렌더링 스크립트 |
