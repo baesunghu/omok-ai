@@ -47,6 +47,28 @@ struct Certificate {
         for (int j = 1; j < 4; j++) e.zone.z[j] = turn(zone.z[j], G.sym[k]);
         lines.try_emplace(s, e);
     }
+    // Move for the attacker in p, NONE if p is not listed.
+    int move(const Pos& p) const {
+        int k = 0;
+        auto it = lines.find(key(p, k));
+        return it == lines.end() ? NONE : G.sym[G.symInv[k]][it->second.move];
+    }
+    // Reads a file written by write(); returns the "start" moves through `start`. Zones are not stored.
+    bool read(const std::string& file, std::string* attacker = nullptr, std::string* start = nullptr) {
+        std::ifstream in(file, std::ios::binary);
+        std::string l; size_t n = 0;
+        if (!std::getline(in, l) || l != "gomoku-certificate 1") return false;
+        while (std::getline(in, l) && l != "data") {
+            auto at = l.find(' '); std::string k = l.substr(0, at), v = at == std::string::npos ? "" : l.substr(at + 1);
+            if (k == "size" && std::atoi(v.c_str()) != N) return false;
+            if (k == "lines") n = (size_t)std::atoll(v.c_str());
+            if (k == "attacker" && attacker) *attacker = v;
+            if (k == "start" && start) *start = v;
+        }
+        std::string s((size_t)(2 * BYTES), '\0'); char m;
+        while (n-- && in.read(s.data(), 2 * BYTES) && in.read(&m, 1)) lines.try_emplace(s, Entry{(uint8_t)m, {}});
+        return (bool)in;
+    }
     void write(const std::string& file, const std::string& attacker, const std::string& start) const {
         std::vector<const std::pair<const std::string, Entry>*> v;
         for (auto& x : lines) v.push_back(&x);

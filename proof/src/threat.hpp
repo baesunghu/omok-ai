@@ -15,8 +15,8 @@ namespace gp {
 constexpr uint32_t INF = 1u << 28;
 
 struct Tune {                                        // search effort only; none of these can make a proof wrong
-    int passNodes = 100, replyNodes = 50, foeNodes = 50;
-    float pnScale = 4, pnSlope = 0.004f, policySlope = 0.002f;   // per 1/256 unit of the tables
+    int passNodes = 50, replyNodes = 20, foeNodes = 20;          // limits of the fours searches
+    float pnScale = 4, pnSlope = 0.004f, policySlope = 0.004f;   // per 1/256 unit of the tables
     int widen = 10;                                  // cost per additional open child, in tenths
     int eps = 16;
 };
@@ -216,6 +216,9 @@ struct Threat {
             int mv = child[i].move;
             z.add(mv);
             p.put(mv, ATT); z |= walk(child[i].node, p, cert); p.del(mv, ATT);
+            // In a symmetric position the reader of the certificate may pick the mirror image of this strategy.
+            const Zone one = z;
+            for (int k = 1; k < 8; k++) if (p.key[k] == p.key[0]) for (int j = 1; j < 4; j++) z.z[j] |= Certificate::turn(one.z[j], G.sym[k]);
             if (cert) cert->add(p, mv, z);
         } else {
             Cells replies = fives<ATT>(p);

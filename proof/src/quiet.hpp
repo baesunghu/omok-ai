@@ -9,6 +9,7 @@
 //   zone of that proof tree have to be searched. If not, every empty cell has to be.
 // The graph is explored best-first by proof numbers; several threads evaluate leaves at the same time.
 #pragma once
+#include "guide.hpp"
 #include "threat.hpp"
 #include <atomic>
 #include <chrono>
@@ -20,17 +21,21 @@
 namespace gp {
 
 struct QuietTune {                                   // effort only
-    uint64_t winWork = 60000;                        // threat search at an attacker node
+    uint64_t winWork = 30000;                        // threat search at an attacker node
     uint64_t passWork = 60000;                       // threat search after a pass
-    uint64_t foeWork = 3000;                         // does the defender win by threats?
+    uint64_t foeWork = 1000;                         // does the defender win by threats?
     int maxMoves = 14;                               // quiet moves considered at an attacker node
     int reach = 3;                                   // ... within this distance of a stone
+    // With a guide network, L = predicted log2(work): pn = 2^(L - unit), dn = 2^(dnOr - L) or 2^(dnAnd - L)
+    float unit = 10, dnOr = 16, dnAnd = 17;
+    float score = 0.25f;                             // how much the score map changes L at attacker nodes
+    float sum = 1;                                   // 0: a defender node costs its hardest reply + the number of others, 1: the sum
 };
 inline QuietTune qt;
 
 struct Quiet {
     enum How : uint8_t { OPEN, BY_THREATS, BY_MOVES };
-    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; };
+    struct Node { uint64_t key; uint32_t pn, dn, ch; uint16_t nch; uint8_t expanded, isAnd, busy, how, passWins; uint32_t visits; float spent; };   // spent: work below it
     struct Child { uint32_t node, pn, dn; uint8_t move; };
     std::vector<Node> node{1};
     std::vector<Child> child{1};
@@ -38,11 +43,15 @@ struct Quiet {
     std::mutex mu;
     std::condition_variable cv;
     const Net* net;
+    const Guide* guide = nullptr;                    // optional
+    const Certificate* known = nullptr;              // quiet moves proven earlier (optional)
+    std::vector<uint8_t>* tape = nullptr;            // records the threat searches (one thread only, see Threat::tape)
     uint32_t root = 0;
     Pos rootPos;
     bool rootAnd = false;
     std::atomic<bool> stop{false};
     std::atomic<uint64_t> work{0}, jobs{0};
+    uint64_t workLimit = ~0ull;                      // stop after this much work (reproducible with one thread)
 
     explicit Quiet(const Net* n) : net(n) {}
 
@@ -57,7 +66,7 @@ struct Quiet {
     static uint64_t keyOf(const Pos& canon, bool isAnd) { return canon.key[0] ^ (isAnd ? DEF_TO_MOVE : 0); }
     uint32_t get(uint64_t key, bool isAnd, uint32_t pn, uint32_t dn) {
         auto [it, neu] = index.try_emplace(key, (uint32_t)node.size());
-        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0});
+        if (neu) node.push_back({key, pn, dn, 0, 0, 0, (uint8_t)isAnd, 0, OPEN, 0, 0, 0});
         return it->second;
     }
 
@@ -69,6 +78,7 @@ struct Quiet {
         std::vector<Child> kids;
         Cells zone; bool hasZone = false;            // attacker node won by threats: replies outside it lose as well
     };
+    static uint32_t power(float x) { return (uint32_t)std::max(1.f, std::exp2(std::min(x, 20.f))); }
     // Worst case over the defender's replies of the learned "attacker still wins by threats" estimate.
     static int worstReply(const Eval& ev, const Pos& p) {
         int lo = 1 << 30;
@@ -76,6 +86,7 @@ struct Quiet {
         return lo;
     }
     void evalOr(Threat& t, Pos& p, Leaf& r) {
+        if (known && known->find(p, nullptr)) { r.verdict = 1; r.how = BY_MOVES; return; }
         Pat q; patterns<ATT>(p, q);
         Cells foe; addCells(q.foe, foe);
         if (t.solve(p, qt.winWork) > 0) {
@@ -90,7 +101,11 @@ struct Quiet {
             p.empties().each([&](int c) { bool near = false; occ.each([&](int s) { near |= G.dist[c][s] <= qt.reach; }); if (near) cand.set(c); });
         }
         t.ev.set(p, *net);
-        cand.each([&](int c) {
+        if (guide) {
+            Guide::Out o; guide->run(p, t.ev, false, o);
+            float top = -1e9f; cand.each([&](int c) { top = std::max(top, o.map[0][c]); });
+            cand.each([&](int c) { float L = o.map[1][c] + qt.score * (top - o.map[0][c]); r.kids.push_back({0, power(L - qt.unit), power(qt.dnOr - L), (uint8_t)c}); });
+        } else cand.each([&](int c) {
             p.put(c, ATT); t.ev.push(p, c);
             int v = worstReply(t.ev, p);
             t.ev.pop(); p.del(c, ATT);
@@ -112,7 +127,10 @@ struct Quiet {
             if (t.solve(s, qt.foeWork) > 0) { r.verdict = -1; return; }
         }
         t.ev.set(p, *net);
-        reply.each([&](int c) { int v = t.ev.afterReply(c); r.kids.push_back({0, Threat::pnOf(v), Threat::dnOf(v), (uint8_t)c}); });
+        if (guide) {
+            Guide::Out o; guide->run(p, t.ev, true, o);
+            reply.each([&](int c) { float L = o.map[2][c]; r.kids.push_back({0, power(L - qt.unit), power(qt.dnAnd - L), (uint8_t)c}); });
+        } else reply.each([&](int c) { int v = t.ev.afterReply(c); r.kids.push_back({0, Threat::pnOf(v), Threat::dnOf(v), (uint8_t)c}); });
         if (r.kids.empty()) { r.verdict = r.passWins ? 1 : -1; r.how = BY_MOVES; }
     }
 
@@ -122,19 +140,20 @@ struct Quiet {
         Node& x = node[id];
         Pick k;
         if (!x.nch) return k;                        // settled by its own evaluation: nothing to recompute
-        uint32_t lo = INF, hi = 0; uint64_t bestU = ~0ull;
+        uint32_t lo = INF, hi = 0; uint64_t bestU = ~0ull, all = 0;
         for (int i = 0; i < x.nch; i++) {
             const Child& c = child[x.ch + (uint32_t)i];
             uint32_t pn = c.pn, dn = c.dn; uint64_t busy = 0;
             if (c.node && pn) { const Node& y = node[c.node]; pn = y.pn; dn = y.dn; busy = y.busy; }
             uint32_t u = x.isAnd ? dn : pn, v = x.isAnd ? pn : dn;
             if (v == 0) continue;
-            k.open++; hi = std::max(hi, v); lo = std::min(lo, u);
+            k.open++; hi = std::max(hi, v); lo = std::min(lo, u); all += v;
             uint64_t eff = (uint64_t)u * (1 + busy) + busy * 4;   // other threads look elsewhere first
             if (eff < bestU) { bestU = eff; k.best = i; }
         }
         if (k.best < 0) lo = INF;
         else if (lo == 0) hi = INF;
+        else if (x.isAnd && qt.sum > 0) hi = (uint32_t)std::min((float)INF - 1, (float)hi + qt.sum * (float)(all - hi));
         else hi = std::min(INF, hi + (uint32_t)(k.open - 1));
         if (x.isAnd) { x.dn = lo; x.pn = hi; } else { x.pn = lo; x.dn = hi; }
         if (x.pn == 0 && x.how == OPEN) x.how = BY_MOVES;
@@ -144,9 +163,11 @@ struct Quiet {
 
     void worker() {
         Threat t(net);
+        t.tape = tape;
         std::unique_lock<std::mutex> lk(mu);
         while (!stop && !done()) {
             std::vector<uint32_t> path{root}; std::vector<uint32_t> via{0};
+            std::vector<Pos> at{rootPos};
             Pos p = rootPos;
             uint32_t id = root;
             bool blocked = false;
@@ -159,7 +180,7 @@ struct Quiet {
                 p = canonical(p);
                 if (!child[ci].node) { uint32_t n = get(keyOf(p, !isAnd), !isAnd, child[ci].pn, child[ci].dn); child[ci].node = n; }
                 id = child[ci].node;
-                path.push_back(id); via.push_back(ci);
+                path.push_back(id); via.push_back(ci); at.push_back(p);
             }
             if (blocked) { for (size_t i = path.size(); i-- > 0; ) if (node[path[i]].expanded) update(path[i]); continue; }
             if (node[id].busy) { cv.wait_for(lk, std::chrono::milliseconds(2)); continue; }
@@ -168,7 +189,9 @@ struct Quiet {
             lk.unlock();
             Leaf r; uint64_t w0 = t.work;
             if (isAnd) evalAnd(t, p, r); else evalOr(t, p, r);
-            work += t.work - w0; jobs++;
+            const uint64_t used = t.work - w0;
+            work += used; jobs++;
+            if (work >= workLimit) stop = true;
             lk.lock();
             Node& x = node[id];
             x.expanded = 1; x.passWins = r.passWins;
@@ -177,67 +200,44 @@ struct Quiet {
             if (r.hasZone && path.size() > 1) {      // the same proof refutes the replies it does not depend on
                 // the parent's moves are in the parent's orientation; map the zone back
                 uint32_t par = path[path.size() - 2], ci = via.back();
-                Pos pp = rootPos;                    // replay to find the orientation change of the last step
-                for (size_t i = 1; i + 1 < path.size(); i++) { pp.put(child[via[i]].move, node[path[i - 1]].isAnd ? DEF : ATT); pp = canonical(pp); }
+                Pos pp = at[path.size() - 2];        // for the orientation change of the last step
                 pp.put(child[ci].move, DEF);
                 int w; pp.canonKey(&w);
                 for (int i = 0; i < node[par].nch; i++) { Child& c = child[node[par].ch + (uint32_t)i]; if (c.move != child[ci].move && !r.zone.has(G.sym[w][c.move])) { c.pn = 0; c.dn = INF; } }
             }
-            for (size_t i = path.size(); i-- > 0; ) { node[path[i]].busy--; if (node[path[i]].nch) update(path[i]); }
+            for (size_t i = path.size(); i-- > 0; ) {
+                Node& y = node[path[i]];
+                y.busy--; y.spent += (float)used;
+                if (y.nch) update(path[i]);
+            }
             cv.notify_all();
         }
         stop = stop || done();
         cv.notify_all();
     }
 
-    // ---------- certificate of a finished proof ----------
-    // Threat proofs are not stored in the graph; they are found again here (with more patience if necessary).
-    struct Certifier {
-        Quiet& q; Threat t; Certificate cert; std::vector<char> seen; size_t quietNodes = 0, threatProofs = 0; std::string error;
-        explicit Certifier(Quiet& a) : q(a), t(a.net), seen(a.node.size(), 0) {}
-        bool threats(Pos& p, Cells* zone) {
-            Zone z;
-            if (cert.find(p, &z)) { if (zone) *zone = z.z[1]; return true; }
-            uint64_t b = 4 * std::max(qt.winWork, qt.passWork);
-            for (t.patience = 1; t.patience <= 4096; t.patience *= 8, b *= 8) {
-                if (t.solve(p, b) <= 0) continue;
-                z = t.proof(p, &cert);
-                if (zone) *zone = z.z[1];
-                threatProofs++;
-                return true;
+    // Writes the quiet moves of all finished proofs below the root into `book` (position -> move). Together with the
+    // threat search this is the whole proof; certify.hpp turns it into a full certificate.
+    void collect(Certificate& book) const {
+        std::vector<char> seen(node.size(), 0);
+        std::vector<std::pair<uint32_t, Pos>> todo{{root, rootPos}};
+        while (!todo.empty()) {
+            auto [id, p] = todo.back(); todo.pop_back();
+            if (seen[id]) continue;
+            seen[id] = 1;
+            const Node& x = node[id];
+            for (uint32_t i = x.ch; i < x.ch + x.nch; i++) {
+                const Child& c = child[i];
+                if (!c.node) continue;
+                const bool win = !x.isAnd && x.pn == 0 && node[c.node].pn == 0;
+                if (win) book.add(p, c.move, {});
+                Pos q = p; q.put(c.move, x.isAnd ? DEF : ATT);
+                todo.push_back({c.node, canonical(q)});
+                if (win) break;                      // one winning move is enough
             }
-            error = "threat proof not found again:\n" + boardText(p);
-            return false;
         }
-        bool walk(uint32_t id, Pos p) {              // p canonical, node proven
-            if (seen[id]) return true;
-            seen[id] = 1; quietNodes++;
-            const Node x = q.node[id];
-            if (!x.isAnd) {
-                if (x.how == BY_THREATS) return threats(p, nullptr);
-                for (uint32_t i = x.ch; i < x.ch + x.nch; i++) {
-                    const Child c = q.child[i];
-                    if (!c.node || q.node[c.node].pn) continue;
-                    Zone all; for (int j = 1; j < 4; j++) all.z[j] = G.full;
-                    cert.add(p, c.move, all);
-                    p.put(c.move, ATT);
-                    return walk(c.node, canonical(p));
-                }
-                error = "attacker node without a winning move"; return false;
-            }
-            Cells need = fives<ATT>(p);
-            if (need.count() > 1) return true;
-            if (!need.any()) { if (x.passWins) { if (!threats(p, &need)) return false; } else need = p.empties(); }
-            for (int c = 0; c < NC; c++) {
-                if (!need.has(c)) continue;
-                uint32_t next = 0;
-                for (uint32_t i = x.ch; i < x.ch + x.nch; i++) if (q.child[i].move == c && q.child[i].node && q.node[q.child[i].node].pn == 0) next = q.child[i].node;
-                Pos r = p; r.put(c, DEF);
-                if (!(next ? walk(next, canonical(r)) : threats(r, nullptr))) return false;
-            }
-            return true;
-        }
-    };
+        if (known) for (auto& l : known->lines) book.lines.insert(l);
+    }
 
     // p: attacker to move unless defToMove. Returns +1 proven, -1 given up (nothing left to try), 0 stopped.
     int run(const Pos& p, bool defToMove, int threads, double seconds, const std::function<void()>& tick = {}) {
