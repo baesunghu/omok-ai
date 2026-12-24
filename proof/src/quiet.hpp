@@ -56,6 +56,7 @@ struct Quiet {
     std::atomic<bool> stop{false};
     std::atomic<uint64_t> work{0}, jobs{0};
     uint64_t workLimit = ~0ull;                      // stop after this much work (reproducible with one thread)
+    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max();
 
     explicit Quiet(const Net* n) : net(n) {}
 
@@ -206,7 +207,7 @@ struct Quiet {
             if (isAnd) evalAnd(t, p, r); else evalOr(t, p, r);
             const uint64_t used = t.work - w0;
             work += used; jobs++;
-            if (work >= workLimit) stop = true;
+            if (work >= workLimit || std::chrono::steady_clock::now() > deadline) stop = true;
             lk.lock();
             Node& x = node[id];
             x.expanded = 1; x.passWins = r.passWins;
@@ -281,11 +282,16 @@ struct Quiet {
     int run(const Pos& p, bool defToMove, int threads, double seconds, const std::function<void()>& tick = {}) {
         rootPos = canonical(p); rootAnd = defToMove; stop = false;
         root = get(keyOf(rootPos, defToMove), defToMove, 1, 1);
+        if (threads == 1 && !tick) {                 // no second thread to watch the clock: many short searches in a row
+            deadline = std::chrono::steady_clock::now() + std::chrono::microseconds((int64_t)(seconds * 1e6));
+            worker();
+            return node[root].pn == 0 ? 1 : node[root].dn == 0 ? -1 : 0;
+        }
         std::vector<std::thread> pool;
         auto t0 = std::chrono::steady_clock::now();
         for (int i = 0; i < threads; i++) pool.emplace_back([this] { worker(); });
         while (!stop) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(seconds < 10 ? 2 : 20));
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
             if (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > seconds) stop = true;
             if (tick) tick();
         }

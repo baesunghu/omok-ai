@@ -1,0 +1,24 @@
+Rapfi (https://github.com/dhbloo/rapfi, GPL-3.0) switches its neural network off on boards smaller than 13x13, because
+the weights were trained on 13x13 to 22x22. The network still works on 11x11 and is a much better guide there than the
+classical evaluation. This patch removes the size check. It was made for commit 1387d11312190ec66665d361ff07a7c70221b78a:
+
+    git clone https://github.com/dhbloo/rapfi && cd rapfi && git checkout 1387d113 && git submodule update --init Networks
+    git apply <this file>
+
+Then build it as its Readme says and put pbrain-rapfi, config.toml, the model files and
+mix9svqfreestyle_bsmix.bin.lz4 into one folder. That folder is what tools/deep.py wants as --engine.
+
+diff --git a/Rapfi/eval/mixcommon.h b/Rapfi/eval/mixcommon.h
+index 0d090be..74ade7e 100644
+--- a/Rapfi/eval/mixcommon.h
++++ b/Rapfi/eval/mixcommon.h
+@@ -397,8 +397,7 @@ void loadWeightPair(Registry &registry,
+         if (!contains(header.supportedRules, args.rule))
+             throw UnsupportedRuleError(args.rule);
+ 
+-        if (!contains(header.supportedBoardSizes, args.boardSize))
+-            throw UnsupportedBoardSizeError(args.boardSize);
++        // experiment: use the network on smaller boards than it was trained for
+ 
+         if (Config::GeneralCfg.messageMode != MsgMode::NONE) {
+             MESSAGEL(archName << ": load weight from " << pathToConsoleString(args.weightPath));
