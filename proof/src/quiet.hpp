@@ -30,6 +30,9 @@ struct QuietTune {                                   // effort only
     float unit = 10, dnOr = 16, dnAnd = 17;
     float score = 0.25f;                             // how much the score map changes L at attacker nodes
     float sum = 1;                                   // 0: a defender node costs its hardest reply + the number of others, 1: the sum
+    // An attacker node that has resisted w work is expected to need at least doubt * w more, whatever its estimates
+    // say. Without this the search pours everything into one line whose estimates stay too optimistic.
+    float doubt = 1;
 };
 inline QuietTune qt;
 
@@ -155,6 +158,7 @@ struct Quiet {
         else if (lo == 0) hi = INF;
         else if (x.isAnd && qt.sum > 0) hi = (uint32_t)std::min((float)INF - 1, (float)hi + qt.sum * (float)(all - hi));
         else hi = std::min(INF, hi + (uint32_t)(k.open - 1));
+        if (!x.isAnd && lo && lo < INF) lo = std::max(lo, (uint32_t)std::min((float)INF - 1, qt.doubt * std::exp2(-qt.unit) * x.spent));
         if (x.isAnd) { x.dn = lo; x.pn = hi; } else { x.pn = lo; x.dn = hi; }
         if (x.pn == 0 && x.how == OPEN) x.how = BY_MOVES;
         return k;
