@@ -1,51 +1,85 @@
 // Line patterns for the whole board at once, and the search for wins by continuous fours.
 #pragma once
 #include "board.hpp"
+#if defined(__AVX2__)
+#include <immintrin.h>
+#endif
 
 namespace gp {
 
+// ---------- 16-bit lanes ----------
+// The pattern code below is written once for a lane type T: plain uint16_t, whose loops GCC and Clang turn into SIMD
+// code by themselves, or a block of 16 lanes with AVX2 instructions for compilers that do not (MSVC).
+template <int K> inline uint16_t up(uint16_t x) { return (uint16_t)(x >> K); }
+template <int K> inline uint16_t down(uint16_t x) { return (uint16_t)(x << K); }
+template <class T> inline T get(const uint16_t* p);
+template <> inline uint16_t get<uint16_t>(const uint16_t* p) { return *p; }
+inline void put(uint16_t* p, uint16_t x) { *p = x; }
+
+#if defined(__AVX2__) && (defined(_MSC_VER) || defined(GP_AVX2))
+struct Lanes16 {
+    __m256i x;
+    friend Lanes16 operator&(Lanes16 a, Lanes16 b) { return {_mm256_and_si256(a.x, b.x)}; }
+    friend Lanes16 operator|(Lanes16 a, Lanes16 b) { return {_mm256_or_si256(a.x, b.x)}; }
+    friend Lanes16 operator^(Lanes16 a, Lanes16 b) { return {_mm256_xor_si256(a.x, b.x)}; }
+    friend Lanes16 operator~(Lanes16 a) { return {_mm256_xor_si256(a.x, _mm256_set1_epi16(-1))}; }
+};
+template <int K> inline Lanes16 up(Lanes16 a) { return {_mm256_srli_epi16(a.x, K)}; }
+template <int K> inline Lanes16 down(Lanes16 a) { return {_mm256_slli_epi16(a.x, K)}; }
+template <> inline Lanes16 get<Lanes16>(const uint16_t* p) { return {_mm256_loadu_si256((const __m256i*)p)}; }
+inline void put(uint16_t* p, Lanes16 a) { _mm256_storeu_si256((__m256i*)p, a.x); }
+using LaneT = Lanes16; constexpr int STEP = 16;
+#else
+using LaneT = uint16_t; constexpr int STEP = 1;
+#endif
+
+// ---------- patterns ----------
 // Everything below is derived from one rule: a 5-cell window without an enemy stone can still become a five.
 //   five   empty cells that complete five or more
 //   four   empty cells after which a completing cell exists   (valid when `five` is empty)
 //   multi  empty cells after which two or more completing cells exist
 struct Pat { Lane five, four, multi, foe; };         // foe = completing cells of the other side
 
-// own >> k moves the stone k cells further along the line onto this cell, own << k the one k cells before.
-#define GP_FIVES(e, u1, u2, u3, u4, d1, d2, d3, d4) \
-    ((e) & (((u1) & (u2) & (u3) & (u4)) | ((d1) & (u1) & (u2) & (u3)) | ((d2) & (d1) & (u1) & (u2)) | ((d3) & (d2) & (d1) & (u1)) | ((d4) & (d3) & (d2) & (d1))))
-
+// up<k>(own): the stone k cells further along the line, moved onto this cell; down<k>(own): the one k cells before.
+template <class T> inline T fivesOf(T e, T o) {
+    T u1 = up<1>(o), u2 = up<2>(o), u3 = up<3>(o), u4 = up<4>(o), d1 = down<1>(o), d2 = down<2>(o), d3 = down<3>(o), d4 = down<4>(o);
+    return T(e & ((u1 & u2 & u3 & u4) | (d1 & u1 & u2 & u3) | (d2 & d1 & u1 & u2) | (d3 & d2 & d1 & u1) | (d4 & d3 & d2 & d1)));
+}
 template <int S> inline void patterns(const Pos& p, Pat& q) {
     const uint16_t* own = p.b[S].v; const uint16_t* opp = p.b[S ^ 1].v; const uint16_t* all = G.mask.v;
-    for (int l = 0; l < LANES; l++) {
-        uint16_t o = own[l], x = opp[l], e = all[l] & ~(o | x);
-        uint16_t u1 = o >> 1, u2 = o >> 2, u3 = o >> 3, u4 = o >> 4, d1 = o << 1, d2 = o << 2, d3 = o << 3, d4 = o << 4;
-        q.five.v[l] = GP_FIVES(e, u1, u2, u3, u4, d1, d2, d3, d4);
+    using T = LaneT;
+    for (int l = 0; l < LANES; l += STEP) {
+        T o = get<T>(own + l), x = get<T>(opp + l), e = T(get<T>(all + l) & ~T(o | x));
+        T u1 = up<1>(o), u2 = up<2>(o), u3 = up<3>(o), u4 = up<4>(o), d1 = down<1>(o), d2 = down<2>(o), d3 = down<3>(o);
         // pk: this cell and the one k further are the two empty cells of a window with three own stones
-        uint16_t p1 = e & (e >> 1) & ((u2 & u3 & u4) | (d1 & u2 & u3) | (d2 & d1 & u2) | (d3 & d2 & d1));
-        uint16_t p2 = e & (e >> 2) & u1 & ((u3 & u4) | (d1 & u3) | (d2 & d1));
-        uint16_t p3 = e & (e >> 3) & u1 & u2 & (u4 | d1);
-        uint16_t p4 = e & (e >> 4) & u1 & u2 & u3;
-        uint16_t q1 = p1 << 1, q2 = p2 << 2, q3 = p3 << 3, q4 = p4 << 4;   // the same pairs seen from the other cell
-        uint16_t a = p1 | p2, b = p3 | p4, c = q1 | q2, d = q3 | q4, ab = a | b, cd = c | d;
-        q.four.v[l] = ab | cd;
-        q.multi.v[l] = (p1 & p2) | (p3 & p4) | (q1 & q2) | (q3 & q4) | (a & b) | (c & d) | (ab & cd);   // two partners
-        uint16_t U1 = x >> 1, U2 = x >> 2, U3 = x >> 3, U4 = x >> 4, D1 = x << 1, D2 = x << 2, D3 = x << 3, D4 = x << 4;
-        q.foe.v[l] = GP_FIVES(e, U1, U2, U3, U4, D1, D2, D3, D4);
+        T p1 = T(e & up<1>(e) & ((u2 & u3 & u4) | (d1 & u2 & u3) | (d2 & d1 & u2) | (d3 & d2 & d1)));
+        T p2 = T(e & up<2>(e) & u1 & ((u3 & u4) | (d1 & u3) | (d2 & d1)));
+        T p3 = T(e & up<3>(e) & u1 & u2 & (u4 | d1));
+        T p4 = T(e & up<4>(e) & u1 & u2 & u3);
+        T q1 = down<1>(p1), q2 = down<2>(p2), q3 = down<3>(p3), q4 = down<4>(p4);   // the same pairs seen from the other cell
+        T a = T(p1 | p2), b = T(p3 | p4), c = T(q1 | q2), d = T(q3 | q4), ab = T(a | b), cd = T(c | d);
+        put(q.five.v + l, fivesOf<T>(e, o));
+        put(q.four.v + l, T(ab | cd));
+        put(q.multi.v + l, T((p1 & p2) | (p3 & p4) | (q1 & q2) | (q3 & q4) | (a & b) | (c & d) | (ab & cd)));   // two partners
+        put(q.foe.v + l, fivesOf<T>(e, x));
     }
 }
+// Windows without enemy stones, by first cell, that hold at least 1, 2, 3 stones: adds up the five cells bit by bit.
+template <class T> inline void countWindows(T o, T f, T& w1, T& w2, T& w3) {
+    T w = T(f & up<1>(f) & up<2>(f) & up<3>(f) & up<4>(f));
+    T b = up<1>(o), c = up<2>(o), d = up<3>(o), g = up<4>(o);
+    T s1 = T(o ^ b ^ c), c1 = T((o & b) | (o & c) | (b & c)), s2 = T(s1 ^ d ^ g), c2 = T((s1 & d) | (s1 & g) | (d & g));
+    w1 = T(w & (s2 | c1 | c2)); w2 = T(w & (c1 | c2)); w3 = T(w & ((c1 & c2) | ((c1 ^ c2) & s2)));
+}
+template <class T> inline T cellsOf(T w) { return T(w | down<1>(w) | down<2>(w) | down<3>(w) | down<4>(w)); }
 // Empty cells of windows without enemy stones that hold >= 1, 2, 3 stones of side S (z[1], z[2], z[3]).
 template <int S> inline void liveWindows(const Pos& p, Lane z[4]) {
     const uint16_t* own = p.b[S].v; const uint16_t* opp = p.b[S ^ 1].v; const uint16_t* all = G.mask.v;
-    uint16_t* z1 = z[1].v; uint16_t* z2 = z[2].v; uint16_t* z3 = z[3].v;
-    for (int l = 0; l < LANES; l++) {
-        uint16_t o = own[l], f = all[l] & ~opp[l], e = f & ~o;
-        uint16_t w = f & (f >> 1) & (f >> 2) & (f >> 3) & (f >> 4);          // windows by first cell
-        uint16_t a = o, b = o >> 1, c = o >> 2, d = o >> 3, g = o >> 4;      // add up the five cells bit by bit
-        uint16_t s1 = a ^ b ^ c, c1 = (a & b) | (a & c) | (b & c), s2 = s1 ^ d ^ g, c2 = (s1 & d) | (s1 & g) | (d & g);
-        uint16_t w1 = w & (s2 | c1 | c2), w2 = w & (c1 | c2), w3 = w & ((c1 & c2) | ((c1 ^ c2) & s2));
-        z1[l] = e & (w1 | w1 << 1 | w1 << 2 | w1 << 3 | w1 << 4);
-        z2[l] = e & (w2 | w2 << 1 | w2 << 2 | w2 << 3 | w2 << 4);
-        z3[l] = e & (w3 | w3 << 1 | w3 << 2 | w3 << 3 | w3 << 4);
+    using T = LaneT;
+    for (int l = 0; l < LANES; l += STEP) {
+        T o = get<T>(own + l), f = T(get<T>(all + l) & ~get<T>(opp + l)), e = T(f & ~o), w1, w2, w3;
+        countWindows<T>(o, f, w1, w2, w3);
+        put(z[1].v + l, T(e & cellsOf<T>(w1))); put(z[2].v + l, T(e & cellsOf<T>(w2))); put(z[3].v + l, T(e & cellsOf<T>(w3)));
     }
 }
 // Calls f(line, position) for every set bit until f returns false; returns whether it ran to the end.
@@ -113,7 +147,7 @@ struct Fours {
                 if ((q.multi.v[l] >> b & 1) || seen.has(c)) { a[depth] = (uint8_t)c; len = depth + 1; return false; }
                 seen.set(c);
                 unsigned o = p.b[S].v[l] | 1u << b, e = G.mask.v[l] & ~(o | p.b[S ^ 1].v[l]);
-                unsigned f = GP_FIVES(e, o >> 1, o >> 2, o >> 3, o >> 4, o << 1, o << 2, o << 3, o << 4);
+                unsigned f = fivesOf<uint16_t>((uint16_t)e, (uint16_t)o);
                 mv[k++] = {(uint8_t)c, G.lineCell[l][std::countr_zero(f)]};
                 return true;
             })) return true;
@@ -136,12 +170,11 @@ struct Fours {
         Lane acc;
         const uint16_t* own = p.b[S ^ 1].v; const uint16_t* opp = p.b[S].v; const uint16_t* all = G.mask.v;
         for (int i = 0; i < len; i++) {
-            for (int l = 0; l < LANES; l++) {        // windows with >= 3 stones, as in liveWindows
-                uint16_t o = own[l], f = all[l] & ~opp[l], w = f & (f >> 1) & (f >> 2) & (f >> 3) & (f >> 4);
-                uint16_t a1 = o, b1 = o >> 1, c1 = o >> 2, d1 = o >> 3, g1 = o >> 4;
-                uint16_t s1 = a1 ^ b1 ^ c1, k1 = (a1 & b1) | (a1 & c1) | (b1 & c1), s2 = s1 ^ d1 ^ g1, k2 = (s1 & d1) | (s1 & g1) | (d1 & g1);
-                w &= (k1 & k2) | ((k1 ^ k2) & s2);
-                acc.v[l] |= f & ~o & (w | w << 1 | w << 2 | w << 3 | w << 4);
+            for (int l = 0; l < LANES; l += STEP) {
+                using T = LaneT;
+                T o = get<T>(own + l), f = T(get<T>(all + l) & ~get<T>(opp + l)), w1, w2, w3;
+                countWindows<T>(o, f, w1, w2, w3);
+                put(acc.v + l, T(get<T>(acc.v + l) | (f & ~o & cellsOf<T>(w3))));
             }
             out.set(a[i]);
             if (i + 1 < len) { out.set(d[i]); p.flipLight(a[i], S); p.flipLight(d[i], S ^ 1); }

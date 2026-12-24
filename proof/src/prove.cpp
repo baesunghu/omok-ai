@@ -1,17 +1,18 @@
 // prove: searches for a forced win and writes down what it found.
 //
 //   prove --net net/threat.net [--guide net/guide11.net] [--seconds 60] [--threads 4] [--white]
-//         [--known old.book ...] [--book out.book] [--cert out.cert] moves...
+//         [--known old.book ...] [--book out.book] [--cert out.cert] [--lessons out.bin] moves...
 //
 // "moves" are the stones on the board from the first one on, black first, e.g.  f6 e5.  The attacker is black (or
 // white with --white). The book holds only the quiet moves (small); the certificate holds a move for every position
-// of the proof and is what check.cpp verifies. Output says "found", not "proven": only the checker decides that.
+// of the proof and is what check.cpp verifies. Lessons are training data for the guide network. Output says "found", not "proven": only the checker decides that.
 #include "certify.hpp"
+#include "lesson.hpp"
 #include <iostream>
 using namespace gp;
 
 int main(int argc, char** argv) {
-    std::string netFile = "net/threat.net", guideFile, bookFile, certFile, start;
+    std::string netFile = "net/threat.net", guideFile, bookFile, certFile, lessonFile, start;
     std::vector<std::string> knownFiles; std::vector<int> moves;
     double limit = 60; int threads = (int)std::max(1u, std::thread::hardware_concurrency()); bool white = false;
     for (int i = 1; i < argc; i++) {
@@ -20,6 +21,7 @@ int main(int argc, char** argv) {
         if (a == "--net") netFile = value(); else if (a == "--guide") guideFile = value();
         else if (a == "--seconds") limit = std::atof(value().c_str()); else if (a == "--threads") threads = std::atoi(value().c_str());
         else if (a == "--known") knownFiles.push_back(value()); else if (a == "--book") bookFile = value(); else if (a == "--cert") certFile = value();
+        else if (a == "--lessons") lessonFile = value();
         else if (a == "--white") white = true;
         else { int c = parseCell(a); if (c < 0) { std::printf("not a move: %s\n", a.c_str()); return 2; } moves.push_back(c); start += (start.empty() ? "" : " ") + a; }
     }
@@ -43,6 +45,7 @@ int main(int argc, char** argv) {
         std::printf("  %.0fs  %llu jobs  pn %u  dn %u\n", last, (unsigned long long)q.jobs, q.node[q.root].pn, q.node[q.root].dn); std::fflush(stdout);
     });
     std::printf("%s after %.1fs, %llu jobs, %.1fM work\n", r > 0 ? "win found" : r < 0 ? "gave up: no candidate move left" : "time is up", seconds(), (unsigned long long)q.jobs, (double)q.work / 1e6);
+    if (!lessonFile.empty()) { std::ofstream f(lessonFile, std::ios::binary); std::printf("lessons: %zu records\n", writeLessons(f, q)); }
     if (r <= 0 && bookFile.empty()) return 1;
     Certificate book; q.collect(book);
     std::printf("book: %zu quiet moves\n", book.lines.size());
