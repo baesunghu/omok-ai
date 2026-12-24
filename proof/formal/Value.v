@@ -2,7 +2,9 @@
    Black can force a win or both sides can force at least a draw, and exactly one of the two is true.
 
    The idea is John Nash's "strategy stealing": an extra stone never hurts, so a winning strategy for the second player
-   could be used by the first player as well. *)
+   could be used by the first player as well.
+
+   At the end: the two ways of Game.v to say "Black can force a win" (black_wins and winning_strategy) agree. *)
 From Coq Require Import ZArith List Bool Lia.
 Require Import Game.
 Import ListNotations.
@@ -243,7 +245,7 @@ Proof.
       exfalso. apply (B c L). split; auto. right. split; auto. intros r Lr. apply W; auto. apply all_cells_spec, Lr.
 Qed.
 
-(* THEOREM 5. The game from the empty board is a win for Black or a draw: ... *)
+(* THEOREM. The game from the empty board is a win for Black or a draw: ... *)
 (* ... Black can always force at least a draw, ... *)
 Theorem black_holds : exists c, legal empty_board c /\ holds Black (place empty_board c Black).
 Proof.
@@ -263,6 +265,37 @@ Proof.
   - intros W. exact (not_win_and_hold _ _ (proj1 (black_wins_iff b) W) H).
 Qed.
 
+(* ---------- the two ways to say "Black can force a win" agree ---------- *)
+(* If White can hold, every strategy s of Black fails: White's answers give a list of replies against which it does not win. *)
+Lemma no_strategy b : holds White b -> forall s, exists w : nat -> cell, forall n,
+  ~ ((forall m, (m < n)%nat -> playable s b (first w m) -> goes_on s b (first w m)) /\
+     (playable s b (first w n) -> finishes s b (first w n))).
+Proof.
+  induction 1 as [b reply H1 H2 H3 IH]. intros s. cbn [other] in *.
+  destruct (legal_dec b (s [])) as [L | L].
+  - destruct (search _ _ (legal_dec (place b (s []) Black)) all_cells) as [[r0 [_ R0]] | E].
+    + assert (R : exists r, legal (place b (s []) Black) r) by now exists r0.
+      set (r := reply (s [])) in *. pose proof (H2 (s []) L R : legal (place b (s []) Black) r) as Lr.
+      destruct (five_dec (place (place b (s []) Black) r White) White) as [F | F].
+      * exists (fun _ => r). intros [| n] [G Z]; [exact (H1 _ L (proj2 (Z I))) |].
+        destruct (G O) as (_ & _ & N); [lia | exact I | exact (N r Lr F)].
+      * destruct (IH (s []) L R F (fun more => s (r :: more))) as [w Hw].
+        exists (fun k => match k with O => r | S k => w k end). intros [| n] [G Z]; [exact (H1 _ L (proj2 (Z I))) |].
+        apply (Hw n). split.
+        -- intros m M P. specialize (G (S m)). rewrite first_S in G. apply G; [lia | exact (conj Lr P)].
+        -- intros P. rewrite first_S in Z. exact (Z (conj Lr P)).
+    + exists (fun _ => (0, 0)). intros [| n] [G Z]; [exact (H1 _ L (proj2 (Z I))) |].
+      destruct (G O) as (_ & [r Lr] & _); [lia | exact I | exact (E r (all_cells_spec _ (proj1 Lr)) Lr)].
+  - exists (fun _ => (0, 0)). intros [| n] [G Z]; [exact (L (proj1 (Z I))) |].
+    destruct (G O) as [L' _]; [lia | exact I | exact (L L')].
+Qed.
+Theorem strategy_iff b : black_wins b <-> exists s, winning_strategy s b.
+Proof.
+  split; [apply black_wins_strategy |]. intros [s Hs]. destruct (win_or_draw b) as [[W _] | [H _]]; [exact W |]. exfalso.
+  destruct (no_strategy b H s) as [w Hw]. destruct (Hs w) as [n Hn]. exact (Hw n Hn).
+Qed.
+
 Print Assumptions white_cannot_win.
 Print Assumptions black_holds.
 Print Assumptions win_or_draw.
+Print Assumptions strategy_iff.

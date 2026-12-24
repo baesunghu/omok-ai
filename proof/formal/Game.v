@@ -66,16 +66,21 @@ Fixpoint playable (s : strategy) (b : board) (ws : list cell) : Prop :=
 (* Black's next move is legal and makes five in a row. *)
 Definition finishes (s : strategy) (b : board) (ws : list cell) : Prop :=
   legal (board_after s b ws) (s ws) /\ five (place (board_after s b ws) (s ws) Black) Black.
+(* The game goes on after Black's next move: it is legal, White has at least one legal reply to it (the board is not full,
+   that would be a draw), and no legal reply gives White five in a row. *)
+Definition goes_on (s : strategy) (b : board) (ws : list cell) : Prop :=
+  legal (board_after s b ws) (s ws) /\
+  (exists r, legal (place (board_after s b ws) (s ws) Black) r) /\
+  forall r, legal (place (board_after s b ws) (s ws) Black) r -> ~ five (place (place (board_after s b ws) (s ws) Black) r White) White.
 
 (* s wins against everything White can do: for every infinite list of replies w 0, w 1, w 2, ... there is a round n such
-   that, if White's replies before round n were legal, Black's moves were legal too, White never had five in a row,
-   and Black makes five in a row in round n. *)
+   that, as long as White's replies are legal, the game goes on before round n and Black makes five in a row in round n.
+   Value.v proves that Black has such a strategy exactly when black_wins holds. *)
 Definition first (w : nat -> cell) (n : nat) : list cell := map w (seq 0 n).
 Definition winning_strategy (s : strategy) (b : board) : Prop :=
   forall w : nat -> cell, exists n : nat,
-    playable s b (first w n) ->
-    finishes s b (first w n) /\
-    forall m, (m < n)%nat -> legal (board_after s b (first w m)) (s (first w m)) /\ ~ five (board_after s b (first w (S m))) White.
+    (forall m, (m < n)%nat -> playable s b (first w m) -> goes_on s b (first w m)) /\
+    (playable s b (first w n) -> finishes s b (first w n)).
 
 (* ---------- lemmas about the rules ---------- *)
 Lemma same_spec c d : same c d = true <-> c = d.
@@ -141,11 +146,11 @@ Proof.
   unfold legal. destruct (on_board_dec c); [| right; tauto]. destruct (b c); [right; intros []; congruence | left; auto].
 Defined.
 
-(* Black can force a win exactly when he has a winning strategy (the direction that matters). *)
+(* If Black can force a win, he has a winning strategy. (Value.v has the other direction.) *)
 Theorem black_wins_strategy b : black_wins b -> exists s, winning_strategy s b.
 Proof.
   induction 1 as [b c L F | b c L R N W IH].
-  - exists (fun _ => c). intros w. exists O. intros _. split; [split; assumption | intros m M; lia].
+  - exists (fun _ => c). intros w. exists O. split; [intros m M; lia | intros _; split; assumption].
   - set (after := fun r => place (place b c Black) r White) in *.
     destruct (choose (fun r s => legal (place b c Black) r -> winning_strategy s (after r)) all_cells) as [S HS].
     { intros r _. destruct (legal_dec (place b c Black) r) as [H | H].
@@ -154,9 +159,10 @@ Proof.
     exists (fun ws => match ws with [] => c | r :: rest => S r rest end).
     intros w. destruct (legal_dec (place b c Black) (w O)) as [H | H].
     + destruct (HS (w O) (all_cells_spec _ (proj1 H)) H (fun k => w (Datatypes.S k))) as [n Hn].
-      exists (Datatypes.S n). rewrite first_S. intros [_ P]. cbn in P. destruct (Hn P) as [[Fl Ff] Hm]. split; [split; assumption |].
-      intros [| m] M.
-      * split; [exact L | exact (N _ H)].
-      * rewrite (first_S w (Datatypes.S m)), (first_S w m). apply (Hm m). lia.
-    + exists 1%nat. intros [P _]. contradiction.
+      destruct Hn as [Hm Hf]. exists (Datatypes.S n). split.
+      * intros [| m] M P; [split; [exact L | split; [exact R | exact N]] |].
+        rewrite first_S in P |- *. destruct P as [_ P]. apply (Hm m); [lia | exact P].
+      * rewrite first_S. intros [_ P]. exact (Hf P).
+    + exists 1%nat. split; [| intros [P _]; contradiction].
+      intros m M _. replace m with O by lia. split; [exact L | split; [exact R | exact N]].
 Qed.
