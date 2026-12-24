@@ -11,79 +11,92 @@
 
 | 무엇 | 상태 |
 |---|---|
-| 둘째 수 18가지 | 흑 필승. 증명이 `books/11x11/*.book`에 있다 |
-| 둘째 수 f5 (가운데 돌에 변으로 붙임) | **아직 모름** |
-| 둘째 수 e5 (가운데 돌에 대각선으로 붙임) | **아직 모름** |
-| C++ 채점기 `src/check.cpp` | 18가지 전부 통과 |
-| Coq 채점기 `formal/` | 채점기가 옳다는 것까지 증명했고, 18가지 전부 통과 (`formal/RESULT.txt`) |
-| Python 채점기 `tools/check.py` | 무작위로 뽑은 줄만 확인했다. 전수 검산은 하루가 넘게 걸리고, Coq로 전부 확인했으니 꼭 필요하지는 않다 |
+| 둘째 수 18가지 (가운데 돌에 안 붙음) | 흑 필승. 증명이 `books/11x11/*.book`에 있다 |
+| 둘째 수 e5 (대각선으로 붙임) | 흑이 g5에 두면 백의 응수는 **e7만 빼고 모두 흑 필승**. `books/11x11/partial/e5-g5-e7.book` |
+| 둘째 수 f5 (변으로 붙임, 뒤집어서 f7로 적는다) | 흑이 g5에 두면 백의 응수는 **e7만 빼고 모두 흑 필승**. `books/11x11/partial/f7-g5-e7.book` |
+| 국면 1: f6 e5 g5 e7 | **아직 모름** |
+| 국면 2: f6 f7 g5 e7 | **아직 모름** |
+| C++ 채점기 `src/check.cpp` | 증명서 20개의 모든 줄이 통과 |
+| Coq 채점기 `formal/` | 채점기가 옳다는 것까지 증명했고, 20개 전부 통과 (`formal/RESULT.txt`) |
+| Python 채점기 `tools/check.py` | 증명서마다 무작위로 뽑은 200줄이 통과. 전수 검산은 하루가 넘게 걸리고, Coq로 전부 확인했으니 꼭 필요하지는 않다 |
 
-그래서 지금 할 수 있는 말은 "흑이 가운데에 두고, 백이 그 돌에 붙이지 않으면 흑이 반드시 이긴다"까지다.
-**"11×11은 흑 필승이 증명됐다"는 f5와 e5가 끝나기 전에는 쓰지 않는다.**
+국면 1과 2를 모두 흑이 이기면 11×11은 흑 필승이다(`formal/Main.v`의 `two_positions_are_left`).
+**"11×11은 흑 필승이 증명됐다"는 두 국면이 끝나기 전에는 쓰지 않는다.**
 
-## 2. 먼저 할 일: f5
+## 2. 먼저 할 일: 두 국면
 
-대칭이라 f7로 적어도 같은 수다. 아래 기록은 모두 f7로 적었다.
-흑의 셋째 수를 하나 고르고, 백의 모든 응수를 이겨야 한다. 지금까지 본 셋째 수는 이렇다.
+흑이 둘 차례다. 이기는 다섯째 수를 하나 찾고, 백의 모든 응수를 이겨야 한다.
 
-| 흑의 셋째 수 | 백의 응수 | 남은 응수 | 남은 응수에 쓴 시간 |
-|---|---|---|---|
-| **g5** | 118 | h4 e5 e6 e7 | 400초씩 |
-| **f4** | 63 (좌우 대칭) | e5 f5 e6 e7 | 300초씩 |
-| g7 | 118 | e5 g5 g6 h6 h8 | 25초씩 |
-| g6 | 118 | g4 e5 f5 g5 e6 h6 g7 | 25초씩 |
-| h6 | 118 | e5 g5 e6 g6 i6 e7 g7 | 25초씩 |
-| f8 | 63 (좌우 대칭) | 9개 | 2.5초씩 |
-| f5 | 63 (좌우 대칭) | 12개 | 2.5초씩 |
-| h5, h8, g4, h7, g8 | 118 | 17, 19, 22, 28, 47개 | 2.5초씩 |
+**이길 가능성은 낮아 보인다.** 강한 엔진(Rapfi)에게 물어보면 처음에는 흑이 꽤 좋다고 하지만, 깊이 볼수록 점수가 0에 가까워진다(`tools/compass.py`).
+이미 증명한 국면에서는 반대로 점수가 금방 올라가서 몇 번 만에 이기는 길이 보였다. 그러니 백이 버틸 수 있고 11×11은 무승부일 가능성이 크다.
+이것은 엔진의 의견이지 증명이 아니다. 숫자는 [보고서](../docs/PROOF_11x11.md) 5절에 있다.
 
-이미 이긴 응수의 증명은 `books/11x11/open/`에 모아 두었다. 이것을 넣고 시작하면 남은 응수만 새로 푼다.
+다른 셋째 수도 남아 있다. 두 국면에서 못 이겨도 이쪽에서 이길 수 있다. 지금까지 본 것은 이렇다(증명기 기준, 채점은 g5만 했다).
+
+| 백의 둘째 수 | 흑의 셋째 수 | 남은 백의 응수 |
+|---|---|---|
+| e5 | **g5** | e7 |
+| e5 | g6 | h6 e7 |
+| e5 | h6 | 3개 |
+| e5 | h7 | f5 f7 g6 |
+| e5 | g4, f5, f4 | 7개, 7개, 11개 |
+| f7 | **g5** | e7 |
+| f7 | f4 | e5 f5 e6 e7 |
+| f7 | g8 | g5 g6 g7 h6 |
 
 할 일은 이 순서가 좋다.
 
-1. **오래 돌리기.** g5와 f4의 남은 응수에 한 시간씩, 그다음 네 시간씩 준다. 얼마나 걸릴지는 모른다.
-2. **한 단계 더 쪼개기.** 남은 응수마다 흑의 다섯째 수를 골라 그 뒤의 백 응수를 따로 푼다. 지금까지 탐색이 가장 많이 본 다섯째 수는
-   f7 f4 e5 → g7, f7 f4 f5 → e5 또는 d4, f7 f4 e6 → h4, f7 f4 e7 → d6 또는 g7이다.
-3. **강한 엔진에게 물어보기.** 노트북의 v3 모델과 Rapfi에게 "f6 f7 다음에 흑의 가장 좋은 수"와 "f6 f7 g5 e5 다음에 흑의 가장 좋은 수"를 물어서, 그 수로 1번과 2번을 한다. 엔진의 말은 증명이 아니라 힌트로만 쓴다.
+1. **두 국면을 오래 돌리기.** 아래 3절의 `deep.py`에 `f6 e5 g5 e7`과 `f6 f7 g5 e7`을 넣는다.
+2. **길을 좁히기.** `--last 1`을 붙이면 "응수가 하나만 남는 흑의 수"를 찾으면 멈춘다. 이번에 g5와 e7을 이렇게 찾았다. 다섯째 수, 일곱째 수에서도 되풀이하면 백이 버티는 길이 한 줄로 좁아진다.
+3. **다른 셋째 수.** e5에서는 g6이 두 개만 남았으니 다음 후보다.
 
-## 3. 그다음: e5
+## 3. 이어서 돌리는 법
 
-셋째 수 후보만 잠깐 봤다. g5가 가장 좋아 보였고, 백의 e7 h4 g6 f7이 80초씩 돌려도 남았다.
-f5와 같은 순서로 하면 된다.
+`proof` 폴더에서 한다. 언제 꺼도 되고, 같은 명령을 다시 치면 이어서 한다. 아래는 Linux 기준이고, Windows에서는 `build\\batch11.exe`처럼 적는다(아직 실제 Windows에서 돌려 보지는 못했다).
 
-## 4. 이어서 돌리는 법
+먼저 엔진을 준비한다. `tools/rapfi_11x11.patch`의 앞부분에 적힌 대로 Rapfi를 받아 고치고 빌드해서 한 폴더에 모은다. 여기서는 그 폴더를 `rapfi`라고 적는다.
 
-`proof` 폴더에서 한다. 언제 꺼도 되고, 같은 명령을 다시 치면 남은 것부터 이어 간다.
-
-Linux:
+어디가 유망한지 물어보기(증명은 아니다):
 
 ```bash
-./build.sh
-python3 tools/campaign.py camp/f7-g5 --prove build/prove11 --net net/threat.net --guide net/guide11.net --known "books/11x11/*.book books/11x11/open/*.book" --first 60 --factor 4 --rounds 5 f6 f7 g5
+python3 tools/compass.py state/pos1 --engine rapfi --jobs 4 --minutes 60 f6 e5 g5 e7
 ```
 
-Windows (아직 실제 Windows에서 돌려 보지는 못했다):
-
-```bat
-build.bat
-python tools\campaign.py camp\f7-g5 --prove build\prove11.exe --net net\threat.net --guide net\guide11.net --known "books/11x11/*.book books/11x11/open/*.book" --first 60 --factor 4 --rounds 5 f6 f7 g5
-```
-
-마지막 줄이 `open: none`이면 그 셋째 수로 다 이긴 것이다. 그러면 증명서를 만들어 채점한다.
+증명하기:
 
 ```bash
-python3 tools/merge_books.py books/11x11/f6-f7.book "camp/f7-g5/*.book" "books/11x11/open/f6-f7-g5.book"
+python3 tools/deep.py state/pos1 --batch build/batch11 --net net/threat.net --guide net/guide11.net --engine rapfi --known "books/11x11/open/pool.book" --jobs 4 --hours 8 f6 e5 g5 e7
+```
+
+마지막 줄이 `SOLVED`면 증명기가 이기는 길을 찾은 것이다. 찾은 것은 `state/pos1.book`에 있다. 두 국면이 다 풀리면 증명서를 만들어 채점한다.
+
+```bash
+build/prove11 --net net/threat.net --guide net/guide11.net --known state/pos1.book --known books/11x11/partial/e5-g5-e7.book --cert build/e5.cert --book build/e5.book f6 e5
 ```
 
 ```bash
-build/prove11 --net net/threat.net --guide net/guide11.net --known books/11x11/f6-f7.book --cert build/f6-f7.cert f6 f7
+build/check build/e5.cert
+```
+
+`VERIFIED`가 나와야 끝난 것이다. 응수 하나를 남긴 부분 결과는 `--except`로 만든다.
+
+```bash
+build/prove11 --net net/threat.net --guide net/guide11.net --known state/x.book --except e7 --cert build/e5-g5-e7.cert --book build/e5-g5-e7.book f6 e5 g5
+```
+
+`campaign.py`는 예전 도구다. 엔진 없이 증명기만으로 응수를 하나씩 돌린다. `deep.py`가 훨씬 빠르다.
+
+## 4. 새 결과를 Coq로 확인하는 법
+
+```bash
+g++ -std=c++20 -O3 -march=native -o build/export formal/export.cpp -pthread
 ```
 
 ```bash
-build/check build/f6-f7.cert
+mkdir -p build/moves && build/export build/e5-g5-e7.cert build/moves/e5-g5-e7.moves && (cd formal && python3 moves.py pack ../build/moves && ./verify.sh e5-g5-e7)
 ```
 
-`VERIFIED`가 나와야 끝난 것이다. 중간에 얻은 것을 저장소에 남길 때도 `merge_books.py`로 합치면 작아진다.
+목록의 이름이 곧 국면이다. `f5`는 f6 f5, `e5-g5-e7`은 f6 e5 g5 다음 e7을 뺀 모든 응수다. 다 풀린 둘째 수가 생기면 `Main.v`의 목록에 넣는다.
 
 ## 5. 엄밀한 재검증
 
@@ -95,24 +108,14 @@ build/check build/f6-f7.cert
 
 - [x] 18가지를 Coq 안에서 모두 돌리기 (2026-12-24, 전부 통과)
 - [x] 검증한 파일의 SHA-256 목록 남기기 (`formal/RESULT.txt`)
-- [ ] f5와 e5가 풀리면 똑같이 채점기를 통과시키고, 빈 판에서 시작하는 정리 하나로 묶기. `formal/Main.v`의 `two_replies_are_left`가 그 자리에 들어갈 정리다.
-
-f5와 e5의 증명서가 생기면 이렇게 한다.
-
-```bash
-g++ -std=c++20 -O3 -march=native -o build/export formal/export.cpp -pthread
-```
-
-```bash
-mkdir -p build/moves && build/export build/f6-f5.cert build/moves/f5.moves && python3 formal/moves.py pack ../build/moves
-```
-
-그다음 `formal/verify.sh f5`를 돌리고 `Main.v`의 목록에 넣는다.
+- [x] 백이 붙은 경우의 부분 결과 두 개도 Coq로 확인하고, 남은 것이 국면 두 개뿐이라는 정리로 묶기 (`white_has_to_play_e7`, `two_positions_are_left`)
+- [ ] 두 국면이 풀리면 똑같이 채점기를 통과시키고, 빈 판에서 시작하는 정리 하나로 묶기
 
 ## 6. 그 뒤의 방향
 
 - **다른 판 크기는 11×11이 끝난 다음에 한다.** 7×7과 8×8은 무승부, 15×15는 흑 필승으로 알려져 있다. 13×13도 흑 필승이라고 [ICGA 오목 페이지](https://icga.org/icga/games/go-moku/)에 적혀 있으니 다시 할 까닭이 없다. 결과를 찾지 못한 것은 9, 10, 11, 12, 14다. 작은 판에서 이긴다고 큰 판에서도 이긴다는 보장은 없어서 판마다 따로 증명해야 한다.
-- **증명된 흑과 두기.** 증명서대로 두는 흑과 브라우저에서 둬 보는 페이지다. 엔진은 `web/`에 있고 화면이 남았다.
+- **무승부라면.** 두 국면에서 정말 백이 버틴다면 11×11은 무승부일 수 있다. 하지만 무승부의 증명은 훨씬 어렵다. 흑의 첫 수 21가지 모두에 대해 백이 끝까지 막는다는 것을 보여야 한다. 8×8까지는 그렇게 풀렸지만, 11×11은 지금 방법과 컴퓨터로는 어렵다.
+- **증명된 흑과 두기.** 브라우저에서 증명된 흑과 직접 두어 보는 페이지다. `web/page/index.html`을 열면 된다. 수첩이 바뀌면 `web/build_web.sh`와 `node web/build_page.mjs`로 다시 만든다.
 - **보고서.** `docs/PROOF_11x11.md`에 있다. 새 결과가 나오면 고친다.
 - **보여 줄 사람.** 분야는 컴퓨터과학의 게임 풀이(game solving)와 휴리스틱 탐색이다. 증명 자체를 봐 줄 곳은 정형 검증(Coq/Rocq) 연구실이다. 한 쪽 요약, 10분 안에 되는 재현 방법, 증명하지 못한 것의 목록을 같이 가져간다.
 
@@ -125,6 +128,12 @@ mkdir -p build/moves && build/export build/f6-f5.cert build/moves/f5.moves && py
 - 위협 탐색의 한도를 두 단계로 나누거나 줄이기
 - 가장 어려운 응수 하나에 집중하기
 - 안내 신경망을 같은 크기로 더 학습하기 (세 번째 세대에서 거의 멈췄다)
+
+거꾸로, 큰 이득을 본 것은 이것들이다.
+
+- 엔진이 볼 곳을 정하고 증명기가 판정하는 두 층짜리 탐색 (`tools/deep.py`)
+- 백의 가장 좋은 응수 다섯 개만 먼저 보고, 그것이 다 풀린 다음에 나머지 응수를 한꺼번에 확인하기
+- 짧은 시도에서는 "가망 없음"을 빨리 알아채고 그만두기 (`batch.cpp`의 `--enough`)
 
 ## 8. 같이 알아 둘 것
 

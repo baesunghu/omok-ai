@@ -107,6 +107,38 @@ struct Exporter {
         return -1;
     }
     bool stop(const char* why) { std::printf("cannot export: %s\n", why); return false; }
+    // White to move in (b, d), which is on the board: every reply except `skip`, cell by cell; four: the only reply to a four
+    bool answers(u64 b0, u64 b1, u64 d0, u64 d1, int four, std::vector<int> extra, int skip = -1) {
+        List l; for (auto& w : wins) { int x, h; if (!blocked(w, d0, d1) && two(w.w0 & ~b0, w.w1 & ~b1, x, h)) l.push_back(w); }
+        bool some = false; std::vector<Line> lines;
+        for (int c = 0; c < NC; c++) {
+            if (b.at[(size_t)c] >= 0 || (four != 255 && c != four) || c == skip) continue;
+            some = true;
+            const u64 e0 = d0 | mask0(c), e1 = d1 | mask1(c);
+            if (won.count(key(b0, b1, e0, e1))) continue;
+            const int mu = holes(c, e0, e1, b0, b1);
+            if (mu == 254) return stop("White gets two fours");
+            size_t i = 0;
+            while (i < lines.size() && !replay(lines[i], 0, b0, b1, e0, e1, mu)) i++;
+            if (i < lines.size()) { std::rotate(lines.begin(), lines.begin() + (long)i, lines.begin() + (long)i + 1); continue; }
+            Line line; int n = BUDGET;
+            if (find(40, n, b0, b1, e0, e1, mu, l, line) && replay(line, 0, b0, b1, e0, e1, mu)) {
+                lines.insert(lines.begin(), line); if ((int)lines.size() > KEEP) lines.pop_back();
+                continue;
+            }
+            b.put(c, 1);
+            std::vector<int> x = extra;
+            if (!(b.lookup(extra) >= 0 && (extra.empty() || b.follow(extra)))) {
+                extra.push_back(c);                          // the certificate answers as if White had passed
+                if (b.lookup(extra) >= 0) x = extra;
+                extra.pop_back();
+            }
+            const bool ok = visit(b0, b1, e0, e1, mu, x);
+            b.del(c, 1);
+            if (!ok) return false;
+        }
+        return some || stop("the board is full");
+    }
     bool visit(u64 a0, u64 a1, u64 d0, u64 d1, int must, std::vector<int> extra) {
         int m = b.lookup(extra);
         if (m >= 0 && b.at[(size_t)m] >= 0) m = -1;
@@ -120,36 +152,9 @@ struct Exporter {
         four = holes(m, b0, b1, d0, d1);
         if (!five && four != 254) {
             b.put(m, 0);
-            List l; for (auto& w : wins) { int x, h; if (!blocked(w, d0, d1) && two(w.w0 & ~b0, w.w1 & ~b1, x, h)) l.push_back(w); }
-            bool ok = true, some = false; std::vector<Line> lines;
-            for (int c = 0; c < NC && ok; c++) {
-                if (b.at[(size_t)c] >= 0 || (four != 255 && c != four)) continue;
-                some = true;
-                const u64 e0 = d0 | mask0(c), e1 = d1 | mask1(c);
-                if (won.count(key(b0, b1, e0, e1))) continue;
-                const int mu = holes(c, e0, e1, b0, b1);
-                if (mu == 254) return stop("White gets two fours");
-                size_t i = 0;
-                while (i < lines.size() && !replay(lines[i], 0, b0, b1, e0, e1, mu)) i++;
-                if (i < lines.size()) { std::rotate(lines.begin(), lines.begin() + (long)i, lines.begin() + (long)i + 1); continue; }
-                Line line; int n = BUDGET;
-                if (find(40, n, b0, b1, e0, e1, mu, l, line) && replay(line, 0, b0, b1, e0, e1, mu)) {
-                    lines.insert(lines.begin(), line); if ((int)lines.size() > KEEP) lines.pop_back();
-                    continue;
-                }
-                b.put(c, 1);
-                std::vector<int> x = extra;
-                if (!(b.lookup(extra) >= 0 && (extra.empty() || b.follow(extra)))) {
-                    extra.push_back(c);                      // the certificate answers as if White had passed
-                    if (b.lookup(extra) >= 0) x = extra;
-                    extra.pop_back();
-                }
-                ok = visit(b0, b1, e0, e1, mu, x);
-                b.del(c, 1);
-            }
+            const bool ok = answers(b0, b1, d0, d1, four, extra);
             b.del(m, 0);
             if (!ok) return false;
-            if (!some) return stop("the board is full");
         }
         won.insert(key(a0, a1, d0, d1));
         return true;
@@ -159,11 +164,11 @@ struct Exporter {
 int main(int argc, char** argv) {
     if (argc != 3) { std::printf("export <file.cert> <out.moves>\n"); return 2; }
     std::ifstream in(argv[1], std::ios::binary);
-    std::string line, start; int size = 0; size_t count = 0;
+    std::string line, start, except; int size = 0; size_t count = 0;
     std::getline(in, line);
     while (std::getline(in, line) && line != "data") {
         std::istringstream s(line); std::string k; s >> k;
-        if (k == "size") s >> size; else if (k == "start") std::getline(s, start); else if (k == "lines") s >> count;
+        if (k == "size") s >> size; else if (k == "start") std::getline(s, start); else if (k == "except") s >> except; else if (k == "lines") s >> count;
     }
     if (size != 11) { std::printf("the formal checker is written for 11x11\n"); return 2; }
     geometry(size);
@@ -176,8 +181,10 @@ int main(int argc, char** argv) {
         wins.push_back(w); for (int c : cells) through[(size_t)c].push_back(w);
     }
     Exporter e; std::istringstream s(start); std::string mv; u64 a[2]{}, d[2]{};
-    for (int n = 0; s >> mv; n++) { const int c = (std::atoi(mv.c_str() + 1) - 1) * N + mv[0] - 'a'; e.b.put(c, n & 1); (n & 1 ? d : a)[0] |= mask0(c); (n & 1 ? d : a)[1] |= mask1(c); }
-    if (!e.visit(a[0], a[1], d[0], d[1], 255, {})) return 1;
+    auto number = [](const std::string& m) { return m.empty() ? -1 : (std::atoi(m.c_str() + 1) - 1) * N + m[0] - 'a'; };
+    int n = 0;
+    for (; s >> mv; n++) { const int c = number(mv); e.b.put(c, n & 1); (n & 1 ? d : a)[0] |= mask0(c); (n & 1 ? d : a)[1] |= mask1(c); }
+    if (!(n & 1 ? e.answers(a[0], a[1], d[0], d[1], 255, {}, number(except)) : e.visit(a[0], a[1], d[0], d[1], 255, {}))) return 1;
     std::ofstream(argv[2], std::ios::binary).write((const char*)e.moves.data(), (std::streamsize)e.moves.size());
-    std::printf("%s: %zu lines -> %zu moves\n", start.c_str(), count, e.moves.size());
+    std::printf("%s%s: %zu lines -> %zu moves\n", start.c_str(), except.empty() ? "" : (" (without the reply " + except + ")").c_str(), count, e.moves.size());
 }

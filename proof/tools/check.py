@@ -77,11 +77,11 @@ def follow(a, d, extra, done):                                            # atta
     if ok: done.add((a, d, extra))
     return ok
 
-def replies(a, d, extra, done):                                           # defender to move: does every reply lose?
+def replies(a, d, extra, done, skip=None):                                # defender to move: does every reply (but skip) lose?
     if ones(a | d) == NC: return False                            # the board is full: a draw
     for c in range(NC):
         s = 1 << c
-        if (a | d) & s: continue
+        if (a | d) & s or c == skip: continue
         if five(d | s, c): return False
         if fours(a, d | s): continue
         if look(a, (d | s) & ~extra) is not None and (not extra or follow(a, d | s, extra, done)): continue
@@ -104,14 +104,15 @@ if __name__ == "__main__":
         for i, ok in enumerate(pool.imap_unordered(check, items, 4), 1):
             bad += not ok
             if i % 1000 == 0: print(f"  {i} / {len(items)}  {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
-    a = d = 0; black = attacker == "black"; moves = head["start"].split()
+    a = d = 0; black = attacker == "black"; moves = head["start"].split(); number = lambda mv: (int(mv[1:]) - 1) * N + ord(mv[0]) - 97
+    but = head.get("except")                       # a reply to the starting position that the certificate says nothing about
     for i, mv in enumerate(moves):
-        s = 1 << (int(mv[1:]) - 1) * N + ord(mv[0]) - 97
+        s = 1 << number(mv)
         if (i % 2 == 0) == black: a |= s
         else: d |= s
     to_move = (len(moves) % 2 == 0) == black
-    start = (fours(a, d) or look(a, d) is not None) if to_move else replies(a, d, 0, set())
+    start = (fours(a, d) or look(a, d) is not None) if to_move and not but else not to_move and replies(a, d, 0, set(), number(but) if but else None)
     what = "all" if len(items) == count else f"{len(items)} random"
     print(f"{'OK' if start and not bad else 'WRONG'}: {what} of {count} lines checked, {bad} wrong, start position {'covered' if start else 'NOT covered'}, {time.time() - t0:.0f}s")
-    print(f"claim: {N}x{N} freestyle, moves so far: {head['start'] or 'none'}; {attacker} wins")
+    print(f"claim: {N}x{N} freestyle, moves so far: {head['start'] or 'none'}; {attacker} wins{' after every reply except ' + but if but else ''}")
     sys.exit(bool(bad) or not start)

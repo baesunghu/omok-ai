@@ -50,7 +50,7 @@ ol .big{font-size:clamp(24px,3vw,36px);margin-bottom:6px}ol span{display:block;f
  <div class="board"><svg id="board" viewBox="0 0 12.2 12.2" tabindex="0" role="application" aria-label="11×11 오목판. 화살표로 옮기고 Enter로 백돌을 놓습니다."></svg></div>
  <div>
   <h1>이 흑은 반드시 이깁니다</h1>
-  <p class="intro">백의 첫 돌이 가운데 돌에 붙지만 않으면, 그 뒤로 백이 어디에 두든 흑이 이긴다는 것을 계산으로 증명했습니다. 백을 잡고 확인해 보세요. 다섯 개 이상 이으면 이기고, 금지된 수는 없습니다.</p>
+  <p class="intro">백을 잡고 두어 보세요. 빨간 물음표만 빼면, 백이 어디에 두든 흑이 이긴다는 것을 계산으로 증명했습니다. 물음표는 백의 두 번째 수에만, 많아야 한 곳에 나옵니다. 다섯 개 이상 이으면 이기고, 금지된 수는 없습니다.</p>
   <div class="say" aria-live="polite"><div class="big" id="head">증명을 불러오는 중입니다</div><p id="text">1.5 MB를 읽습니다. 잠깐이면 됩니다.</p></div>
   <div class="tools">
    <button id="undo" disabled>무르기</button><button id="again" disabled>처음부터</button>
@@ -63,17 +63,17 @@ ol .big{font-size:clamp(24px,3vw,36px);margin-bottom:6px}ol span{display:block;f
 <section class="band paper"><div class="in two">
  <div><div class="big">18</div><h2>증명한 첫 수</h2>
   <p>흑이 가운데에 둔 다음 백이 둘 수 있는 자리는 120곳입니다. 뒤집거나 돌리면 같은 자리를 하나로 세면 20가지입니다. 그 가운데 18가지에서는 백이 끝까지 무엇을 두어도 흑이 이깁니다.</p></div>
- <div class="left"><div class="big">2</div><h2>아직 모르는 첫 수</h2>
-  <p>백이 가운데 돌에 바로 붙이는 수입니다. 판에 빨간 물음표로 표시했습니다. 흑이 이기는지, 백이 비길 수 있는지 아직 모릅니다. 그래서 “11×11은 흑이 반드시 이긴다”고 말하기에는 이릅니다.</p></div>
+ <div class="left"><div class="big">2</div><h2>아직 모르는 국면</h2>
+  <p>나머지 두 가지는 백이 가운데 돌에 바로 붙이는 수입니다. 이때도 흑이 한 수 더 두고 나면 백이 버틸 수 있을지 모르는 자리는 한 군데만 남습니다. 거기서 흑이 이기는지, 백이 비길 수 있는지는 아직 모릅니다. 그래서 “11×11은 흑이 반드시 이긴다”고 말하기에는 이릅니다.</p></div>
 </div></section>
 
 <section class="band stone"><div class="in">
  <h2>어떻게 믿을 수 있을까요</h2>
  <ol>
   <li><div class="big">찾기</div><span>신경망이 고른 갈래부터</span><p>증명기가 이기는 길을 찾습니다. 틀릴 수도 있다고 보고, 찾은 것은 모두 채점합니다.</p></li>
-  <li><div class="big">적기</div><span>국면 1,555,172개</span><p>각 국면에서 흑이 둘 곳을 증명서에 적습니다. 이 페이지의 흑은 그 요약인 수첩 5,018줄을 보고 둡니다.</p></li>
+  <li><div class="big">적기</div><span>국면 2,010,500개</span><p>각 국면에서 흑이 둘 곳을 증명서에 적습니다. 이 페이지의 흑은 그 요약인 수첩 6,471줄을 보고 둡니다.</p></li>
   <li><div class="big">채점</div><span>따로 만든 프로그램 둘</span><p>증명서의 모든 줄에서 백의 모든 응수를 직접 두어 봅니다. 하나라도 빠지면 떨어집니다. 두 번째 채점기는 무작위로 뽑은 줄을 다시 봅니다.</p></li>
-  <li><div class="big">증명</div><span>흑의 수 3,277,908개</span><p>채점 방법이 옳다는 것까지 수학 증명 검사기 Coq로 확인했습니다. 믿어야 하는 것은 오목 규칙과 Coq뿐입니다.</p></li>
+  <li><div class="big">증명</div><span>흑의 수 4,144,107개</span><p>채점 방법이 옳다는 것까지 수학 증명 검사기 Coq로 확인했습니다. 믿어야 하는 것은 오목 규칙과 Coq뿐입니다.</p></li>
  </ol>
  <p style="margin-top:28px;font-size:15px">2026년 12월. 증명 프로그램과 이 페이지는 AI(Claude Code)와 함께 만들었습니다.</p>
 </div></section>
@@ -107,13 +107,14 @@ const five = () => {                                  // the five or more stones
   return null;
 };
 const empty = () => [...Array(N * N).keys()].filter((c) => !moves.includes(c));
-const unknown = (c) => moves.length === 1 && Math.max(Math.abs(c % N - 5), Math.abs(Math.floor(c / N) - 5)) === 1;
+const touches = (c) => Math.max(Math.abs(c % N - 5), Math.abs(Math.floor(c / N) - 5)) === 1;     // a cell next to the first stone
 const over = () => moves.length > 4 && five();
 // `left` tells for every position of the book how many preparing (quiet) moves black still needs at most.
 const left = new Map(), B = (N * N + 7) >> 3;
 const SYM = [...Array(8).keys()].map((k) => [...Array(N * N).keys()].map((c) => {
   let r = Math.floor(c / N), q = c % N; if (k & 1) r = N - 1 - r; if (k & 2) q = N - 1 - q; return k & 4 ? q * N + r : r * N + q; }));
 const key = (list) => SYM.map((m) => { const b = new Uint8Array(2 * B); list.forEach((c, i) => { const x = m[c]; b[(i % 2 ? B : 0) + (x >> 3)] |= 1 << (x & 7); }); return String.fromCharCode(...b); }).reduce((a, b) => (b < a ? b : a));
+const OPEN = new Set(ENGINE.open.map(atob)), unknown = (c) => moves.length === 3 && OPEN.has(key([...moves, c]));   // the hole in the proof
 function readBook(b) {
   const head = new TextDecoder('latin1').decode(b.subarray(0, 200)), at = head.indexOf('\ndata\n') + 6;
   for (let i = at, n = 0; i < b.length; i += 2 * B + 1, n++) left.set(String.fromCharCode(...b.subarray(i, i + 2 * B)), parseInt(ENGINE.left[n], 36));
@@ -125,7 +126,7 @@ const quietLeft = () => Math.max(0, ...empty().map(quietAfter));
 function white(c) {
   if (!w || over() || moves.includes(c) && mode !== 'map') return;
   message = null; hinted = -1;
-  if (unknown(c)) { message = ['여기는 아직 모릅니다', '가운데 돌에 바로 붙이는 여덟 자리는 증명하지 못했습니다. 흑이 이기는지, 백이 비길 수 있는지 모릅니다. 다른 곳에 두어 보세요.']; draw(); return; }
+  if (unknown(c)) { message = ['여기는 아직 모릅니다', '흑이 이기는지, 백이 비길 수 있는지 아직 증명하지 못한 자리입니다. 백이 버틸 수 있다면 여기뿐입니다. 다른 곳에 두면 흑이 반드시 이깁니다.']; draw(); return; }
   if (mode === 'map') { pick = pick === c ? -1 : c; draw(); return; }
   moves.push(c); set();
   const a = w.answer(20000000);
@@ -137,6 +138,8 @@ function white(c) {
 function undo() { if (moves.length > 1) { moves.length -= 2; how.pop(); } message = null; plan = null; pick = hinted = -1; draw(); }
 function again() { moves = [60]; how = []; message = null; plan = null; pick = hinted = -1; mode = ''; draw(); }
 function hint() {                                     // the reply that costs black the most
+  const hole = empty().find(unknown);
+  if (hole !== undefined) { hinted = -1; message = [`${name(hole)}, 빨간 물음표입니다`, '백이 버틸 수 있다면 이 자리뿐입니다. 아직 답을 증명하지 못해서 여기서는 이어서 둘 수 없습니다.']; draw(); return; }
   const free = empty().filter((c) => !unknown(c)), quiet = free.map(quietAfter), most = Math.max(...quiet); let best = -1, value = -1;
   set();
   free.forEach((c, i) => {
@@ -145,7 +148,7 @@ function hint() {                                     // the reply that costs bl
     if (!most) { w.put(c, 1); const a = w.answer(3000000); v += a < 0 ? 9e9 : (a >> 8) * 1e7 + Math.min(w.effort(), 9e6); w.del(c, 1); }
     if (v > value) { value = v; best = c; }
   });
-  hinted = best; message = [`${name(best)}에 두어 보세요`, '흑이 이기기까지 가장 손이 많이 가는 응수입니다. 그래도 결과는 바뀌지 않습니다.']; draw();
+  hinted = best; message = [`${name(best)}에 두어 보세요`, moves.length === 1 && touches(best) ? '가운데 돌에 붙이는 수입니다. 증명이 비어 있는 자리는 이쪽에만 있습니다.' : '흑이 이기기까지 가장 손이 많이 가는 응수입니다. 그래도 결과는 바뀌지 않습니다.']; draw();
 }
 function makePlan() {                                 // black's answer to every reply of white
   plan = new Map(); const todo = empty().filter((c) => !unknown(c)), mine = plan; set();
@@ -180,7 +183,11 @@ function draw() {
   if (moves.length > 1 && !end) s += `<circle cx="${X(last)}" cy="${Y(last)}" r=".5" fill="none" stroke="var(--mark)" stroke-width=".08"/>`;
   if (end) s += `<path d="M${X(Math.min(...end))} ${Y(Math.min(...end))}L${X(Math.max(...end))} ${Y(Math.max(...end))}" stroke="var(--mark)" stroke-width=".16" stroke-linecap="round"/>`;
   if (!end) for (const c of empty()) {
-    if (unknown(c)) s += `<circle cx="${X(c)}" cy="${Y(c)}" r=".32" fill="var(--wood)" stroke="var(--mark)" stroke-width=".06"/>` + label(c, '?', 'var(--mark)', .42);
+    if (moves.length === 1 && touches(c) && mode !== 'map') s += `<circle cx="${X(c)}" cy="${Y(c)}" r=".13" fill="var(--mark)"/>`;
+    if (unknown(c)) {                                 // on the map one of black's answers can stand on the same cell
+      const small = mode === 'map' && new Set(plan?.values()).has(c), d = small ? .36 : 0;
+      s += `<g transform="translate(${d} ${-d})"><circle cx="${X(c)}" cy="${Y(c)}" r="${small ? .22 : .32}" fill="var(--wood)" stroke="var(--mark)" stroke-width=".06"/>${label(c, '?', 'var(--mark)', small ? .3 : .42)}</g>`;
+    }
     if (c === hinted) s += `<circle cx="${X(c)}" cy="${Y(c)}" r=".36" fill="#fffdf6" stroke="var(--mark)" stroke-width=".09"/>`;
     if (c === cursor && board.matches(':focus-visible')) s += `<rect x="${X(c) - .46}" y="${Y(c) - .46}" width=".92" height=".92" fill="none" stroke="var(--mark)" stroke-width=".06"/>`;
     s += `<rect class="hit" data-c="${c}" x="${X(c) - .5}" y="${Y(c) - .5}" width="1" height="1" rx=".5"/>`;
@@ -196,16 +203,18 @@ function words(end) {
   let h, t;
   if (!w) return;
   if (message) [h, t] = message;
-  else if (end) { h = `흑이 ${moves.length}수 만에 이겼습니다`; t = wins > 1 ? `지금까지 ${wins}판 모두 흑이 이겼습니다. 무르기를 눌러 다른 수를 찾아보세요.` : '무르기를 눌러 다른 수를 찾아보세요. 어디로 바꾸어도 흑에게는 이기는 답이 있습니다.'; }
+  else if (end) { h = `흑이 ${moves.length}수 만에 이겼습니다`; t = wins > 1 ? `지금까지 ${wins}판 모두 흑이 이겼습니다. 무르기를 눌러 다른 수를 찾아보세요.` : `무르기를 눌러 다른 수를 찾아보세요. ${touches(moves[1]) ? '빨간 물음표만 빼면 ' : ''}어디로 바꾸어도 흑에게는 이기는 답이 있습니다.`; }
   else if (mode === 'map') {
     const n = new Set(plan?.values()).size;
     if (plan?.has(pick)) { h = `백 ${name(pick)}에는 흑 ${name(plan.get(pick))}`; t = '다시 “흑의 답 모두 보기”를 눌러 끄면 이어서 둘 수 있습니다.'; }
     else { h = `백의 ${plan?.size ?? 0}가지 수에 답 ${n}가지`; t = '검은 돌은 흑이 둘 자리, 숫자는 그 답 하나로 해결되는 백의 수입니다. 자리를 누르면 서로 짝인 수를 보여 줍니다.'; }
   }
-  else if (moves.length === 1) { h = '어디에 두시겠습니까'; t = '빨간 물음표는 아직 증명하지 못한 자리입니다. 나머지 112곳에서는 흑이 반드시 이깁니다.'; }
+  else if (moves.length === 1) { h = '어디에 두시겠습니까'; t = '112곳에서는 흑이 반드시 이깁니다. 가운데 돌에 붙은 빨간 점 여덟 곳에 두면, 증명이 비어 있는 자리가 다음 수에 하나 나타납니다.'; }
   else {
-    const k = how.at(-1), q = quietLeft();
+    const k = how.at(-1), q = quietLeft(), hole = empty().find(unknown);
     h = `흑 ${name(moves.at(-1))}`;
+    if (hole !== undefined) t = `빨간 물음표(${name(hole)}) 한 곳만 아직 모릅니다. 백이 다른 곳에 두면 흑이 반드시 이깁니다. 흑이 준비하는 수는 앞으로 ${q}번이면 충분합니다.`;
+    else
     t = `${HOW[k]}입니다. `.replace('갑니다입니다', '갑니다') + (q ? `백이 아무리 잘 버텨도 흑이 준비하는 수는 앞으로 ${q}번이면 충분합니다. 그다음부터 백은 막기만 하다가 집니다.` : '이제 백은 막기만 하다가 집니다.');
   }
   $('head').textContent = h; $('text').textContent = t;

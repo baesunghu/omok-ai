@@ -12,7 +12,7 @@ struct Certifier {
     Certificate& book;
     const Net* net; const Guide* guide;
     Threat t;
-    Certificate cert;
+    Certificate cert, used;                          // used: the lines of the book that the certificate needs
     size_t quiet = 0, threats = 0, gaps = 0;
     uint64_t gapWork = 300000000;                    // effort allowed for one gap
     std::string error;
@@ -49,16 +49,16 @@ struct Certifier {
         }
         if (cert.find(p, nullptr)) return true;
         Zone all; for (int j = 1; j < 4; j++) all.z[j] = G.full;
-        cert.add(p, m, all); quiet++;
+        cert.add(p, m, all); used.add(p, m, all); quiet++;
         p.put(m, ATT);
         return defender(p);
     }
-    bool defender(Pos p) {
+    bool defender(Pos p, int except = NONE) {        // except: a reply that nothing is claimed about
         Cells need = fives<ATT>(p);
         if (need.count() > 1) return true;
         if (!need.any() && !byThreats(p, 1000000, 1, &need)) need = p.empties();
         bool ok = true;
-        need.each([&](int c) { if (ok) { p.put(c, DEF); ok = attacker(p); p.del(c, DEF); } });
+        need.each([&](int c) { if (ok && c != except) { p.put(c, DEF); ok = attacker(p); p.del(c, DEF); } });
         return ok;
     }
 };

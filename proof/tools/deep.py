@@ -1,7 +1,7 @@
 """Proves hard positions with two helpers: a strong engine that says where to look, and the prover that says what is true.
 
     python tools/deep.py state/f6-e5 --batch build/batch11 --net net/threat.net --guide net/guide11.net \
-        --engine <folder with pbrain-rapfi> --known "books/11x11/*.book books/11x11/open/*.book" --hours 2 f6 e5
+        --engine <folder with pbrain-rapfi> --known books/11x11/open/pool.book --hours 2 f6 e5
 
 A tree of positions is kept in memory. Black, the attacker, is to move in a "choice" node: one good move is enough. An
 "all" node is the position after such a move: every reply of White has to lose. To expand an "all" node the prover tries
@@ -17,41 +17,21 @@ and the engine as the jobs. The engine is only a compass: every win comes from t
 The state is saved every two minutes; the same command goes on where it stopped.
 """
 import argparse, glob, json, os, re, signal, subprocess, sys, threading, time
+from rapfi import Board, Engine
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("state"); ap.add_argument("moves", nargs="+"); ap.add_argument("--batch", required=True); ap.add_argument("--net", required=True)
 ap.add_argument("--guide", required=True); ap.add_argument("--engine", required=True); ap.add_argument("--known", default="")
 ap.add_argument("--size", type=int, default=11); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--hours", type=float, default=1)
 ap.add_argument("--also", default="", help="moves of Black to try in the first position besides those of the engine")
-ap.add_argument("--last", type=int, default=0, help="stop when a move of Black leaves only so many open replies, and take the easiest replies first")
+ap.add_argument("--last", type=int, default=0, help="stop when a move of Black leaves only so many open replies; these are the hardest ones")
 ap.add_argument("--engine-time", type=float, default=0.1, help="factor for the time of the engine")
 ap.add_argument("--white", type=float, default=1.5); ap.add_argument("--replies", type=int, default=5, help="replies of White that the engine names")
 ap.add_argument("--quick", type=float, default=0.15, help="seconds of the prover for each reply"); ap.add_argument("--enough", type=int, default=12, help="leave a move of Black alone once so many replies have resisted")
 ap.add_argument("--long", type=float, default=1, help="seconds for a position that is looked at closely")
 a = ap.parse_args()
-N, NC, B = a.size, a.size ** 2, (a.size ** 2 + 7) // 8
-cell = lambda s: (int(s[1:]) - 1) * N + ord(s[0]) - 97
-name = lambda c: chr(97 + c % N) + str(c // N + 1)
-SYM = []
-for k in range(8):
-    m = []
-    for c in range(NC):
-        r, q = divmod(c, N)
-        r, q = (N - 1 - r if k & 1 else r), (N - 1 - q if k & 2 else q)
-        m.append(q * N + r if k & 4 else r * N + q)
-    SYM.append(m)
-SYM_INV = [[m.index(c) for c in range(NC)] for m in SYM]
-EXE = ".exe" if os.name == "nt" else ""
-
-
-def key(moves):                                   # the position as the books write it, and the symmetry that leads there
-    best = None
-    for k, m in enumerate(SYM):
-        w = [0, 0]
-        for i, c in enumerate(moves): w[i & 1] |= 1 << m[c]
-        s = w[0].to_bytes(B, "little") + w[1].to_bytes(B, "little")
-        if best is None or s < best[0]: best = (s, k)
-    return best
+board = Board(a.size)
+N, B, SYM, SYM_INV, cell, name, key = board.N, board.B, board.SYM, board.INV, board.cell, board.name, board.key
 
 
 # ---------- books ----------
@@ -71,7 +51,7 @@ def new_base():                                   # the provers read the base fi
         base[0] += 1; write_book(base_file(), list(pool.items())); recent.clear()
 
 
-# ---------- the two helpers ----------
+# ---------- the prover ----------
 def prover(moves, tries, seconds, me):            # tries each continuation (None: all that matter); returns those that Black does not win yet
     out, extra = f"{a.state}.{me}.out", f"{a.state}.{me}.new"
     with lock: known, lines = base_file(), list(recent.items())
@@ -87,49 +67,6 @@ def learn(k, m):
     if k in pool: return
     pool[k] = recent[k] = m
     if k in nodes: win(nodes[k])
-
-
-class Engine:                                     # Rapfi, Gomocup protocol with multi-PV
-    def __init__(self): self.p = None
-    def send(self, s): self.p.stdin.write((s + "\n").encode()); self.p.stdin.flush()
-    def line(self): 
-        l = self.p.stdout.readline()
-        if not l: raise OSError("the engine has stopped")
-        return l.decode(errors="replace").strip()
-    def start(self):
-        self.p = subprocess.Popen([os.path.join(a.engine, "pbrain-rapfi" + EXE)], cwd=a.engine, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        self.send(f"START {N}")
-        while self.line() != "OK": pass
-        for c in ("rule 0", "thread_num 1", f"max_memory {512 << 20}", "timeout_match 1000000000"): self.send("INFO " + c)
-    def ask(self, moves, seconds, best):          # -> [(move, score)]; a forced win in n moves scores 10000 - n
-        for attempt in (1, 2):
-            if self.p is None: self.start()
-            guard = threading.Timer(3 * seconds + 20, self.p.kill); guard.start()
-            try:
-                self.send("YXSTOP")               # waits until the last search has really ended: until then commands are dropped
-                self.send("ABOUT")
-                while "name=" not in self.line(): pass
-                self.send(f"INFO timeout_turn {int(seconds * 1000)}"); self.send("YXBOARD")
-                for i, c in enumerate(moves): self.send(f"{c % N},{c // N},{1 if i % 2 == len(moves) % 2 else 2}")
-                self.send("DONE"); self.send(f"YXNBEST {best}")
-                found = {}
-                while True:
-                    l = self.line(); m = re.match(r"MESSAGE \((\d+)\) (\S+) \| \S+ \| (\w+)", l)
-                    if m: found[int(m[1])] = (cell(m[3].lower()), score(m[2]))
-                    m = re.match(r"MESSAGE Depth \S+ \| Eval (\S+) \|.*\| (\w+)", l)
-                    if m: found[0] = (cell(m[2].lower()), score(m[1]))
-                    m = re.match(r"^(\d+),(\d+)( \d+,\d+)*$", l)
-                    if m: found = found or {0: (int(m[2]) * N + int(m[1]), 9999)}; break
-                out = {}
-                for c, v in found.values(): out[c] = max(v, out.get(c, -1e9))
-                return sorted(out.items(), key=lambda x: -x[1])
-            except (OSError, ValueError): self.p = None
-            finally: guard.cancel()
-        return []
-def score(s):
-    m = re.match(r"([+-])M(\d+)", s)
-    if m: return 10000 - int(m[2]) if m[1] == "+" else int(m[2]) - 10000
-    return float(s)
 
 
 # ---------- the tree ----------
@@ -184,13 +121,13 @@ STEPS = [0, 20, 150, 1000, 8000]                  # after this much work below a
 ASK = [(1.5, 3), (10, 5), (60, 6), (400, 8), (1500, 8)]                   # seconds and number of moves for the engine
 def rest(w):                                      # the work until only a.last replies to this move are open
     if w.open is None: return w.cost
-    return sum(sorted(r.cost for r in w.open if not r.won)[:max(0, w.left - a.last)])
+    return sum(sorted(r.cost for r in w.open if not r.won)[:max(0, w.left - a.last)]) + (0 if w.full else 5)
 def pick(x, path, easy=False):                    # the next job below x: (kind, node, path) or None if all are taken
     path = path + [x]
     if x.busy: return None
-    if a.last and x is root and x.ways and x.spent < 1e9:
+    if a.last and x is root and isinstance(x, Choice) and x.ways:
         for w in sorted(x.ways, key=rest)[:4]:
-            j = pick(w, path, True)
+            j = pick(w, path)
             if j: return j
         return None
     if isinstance(x, Choice):
@@ -201,7 +138,13 @@ def pick(x, path, easy=False):                    # the next job below x: (kind,
                 j = pick(w, path, easy)
                 if j: return j
         return None
-    if x.open is None or x.left == 0: return "expand", x, path
+    top = a.last and (x is root or x.parent is root)                      # leave its hardest replies alone
+    if x.open is None or x.left <= (a.last if top and not x.full else 0): return "expand", x, path
+    if top:
+        for r in sorted((r for r in x.open if not r.won), key=lambda r: r.cost)[:x.left - a.last]:
+            j = pick(r, path)
+            if j: return j
+        return None
     for r in sorted((r for r in x.open if not r.won), key=lambda r: r.cost if easy else -r.cost):
         j = pick(r, path, easy)
         if j: return j
@@ -296,7 +239,7 @@ def report():
 
 def worker(me):
     global jobs
-    eng = Engine(); easy = a.jobs > 2 and me == 0
+    eng = Engine(a.engine, board); easy = a.jobs > 2 and me == 0
     while also and not halt:
         with lock: c = also.pop() if also else None
         if c is None: break
@@ -314,7 +257,7 @@ def worker(me):
             x.busy = False; jobs += 1; dt = time.time() - t
             for y in reversed(path): y.spent += dt; refresh(y)
             if len(recent) > 3000: new_base()
-    if eng.p: eng.p.kill()
+    eng.close()
 
 say(f"== {' '.join(a.moves)}: {len(pool)} positions known, {len(nodes)} nodes")
 pool_threads = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(a.jobs)]

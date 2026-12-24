@@ -5,7 +5,8 @@
 1. On 5x5 to 7x7 boards with few empty cells, certificates are written from an exhaustive game search (independent of
    the prover). True wins must be accepted. For positions that are NOT won, the best imitation of a certificate, a line
    for every position with some legal move, must be rejected; this includes boards that fill up without a five.
-2. In a good certificate one line is deleted or one move changed; the result must be rejected.
+2. The same for positions where the defender has exactly one reply that does not lose: the certificate has to name it.
+3. In a good certificate one line is deleted or one move changed; the result must be rejected.
 """
 import os, random, subprocess, sys, tempfile
 from functools import lru_cache
@@ -14,14 +15,14 @@ binary, good = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__)); py = os.path.join(here, "..", "tools", "check.py")
 rng = random.Random(7)
 
-def write(path, n, start, lines, attacker="black"):
+def write(path, n, start, lines, attacker="black", but=None):
     with open(path, "wb") as f:
-        f.write(f"gomoku-certificate 1\nsize {n}\nattacker {attacker}\nstart {start}\nlines {len(lines)}\ndata\n".encode())
+        f.write(f"gomoku-certificate 1\nsize {n}\nattacker {attacker}\nstart {start}\n{f'except {but}' + chr(10) if but else ''}lines {len(lines)}\ndata\n".encode())
         for (x, y), m in lines.items(): f.write(x + y + bytes([m]))
 def verdicts(path):
     return subprocess.run([binary, path, "1"], capture_output=True).returncode == 0, subprocess.run([sys.executable, py, path, "--jobs", "1"], capture_output=True).returncode == 0
 
-def small(n, empties):
+def small(n, empties, hole=False):                         # hole: the defender is to move and has one reply that does not lose
     nc, b = n * n, (n * n + 7) // 8
     W = [sum(1 << (r + k * dr) * n + c + k * dc for k in range(5)) for r in range(n) for c in range(n) for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1))
          if 0 <= r + 4 * dr < n and 0 <= c + 4 * dc < n]
@@ -42,9 +43,12 @@ def small(n, empties):
         return all(not five(d | 1 << c) and win(a, d | 1 << c, True) for c in free)
     while True:                                        # random legal move sequence without a five
         order = rng.sample(range(nc), nc - empties)
-        if len(order) % 2: order = order[:-1]          # black to move
+        if len(order) % 2 != hole: order = order[:-1]  # black to move, or white if there is to be a hole
         a = sum(1 << c for c in order[0::2]); d = sum(1 << c for c in order[1::2])
-        if not five(a) and not five(d): break
+        if five(a) or five(d): continue
+        free = [c for c in range(nc) if not (a | d) >> c & 1]
+        good = [c for c in free if not five(d | 1 << c) and win(a, d | 1 << c, True)] if hole else []       # replies that lose
+        if not hole or len(good) == len(free) - 1: break
     lines = {}
     def build(a, d, honest):
         key, s = canon(a, d)
@@ -56,9 +60,13 @@ def small(n, empties):
         if five(a): return
         for c in range(nc):
             if not (a | d) >> c & 1 and not five(d | 1 << c): build(a, d | 1 << c, honest)
+    name = lambda c: "abcdefghijklmno"[c % n] + str(c // n + 1); start = " ".join(map(name, order))
+    if hole:
+        for c in good: build(a, d | 1 << c, True)
+        return start, lines, name(next(c for c in free if c not in good)), name(good[0])
     truth = win(a, d, True)
     build(a, d, truth)
-    return truth, " ".join("abcdefghijklmno"[c % n] + str(c // n + 1) for c in order), lines
+    return truth, start, lines
 
 wrong = 0; count = {True: 0, False: 0}
 with tempfile.TemporaryDirectory() as tmp:
@@ -68,6 +76,13 @@ with tempfile.TemporaryDirectory() as tmp:
         write(path, n, start, lines); v = verdicts(path); count[truth] += 1
         if v != (truth, truth): wrong += 1; print("small board:", n, start, "truth", truth, "C++, Python say", v)
     print(f"small boards: {count[True]} wins and {count[False]} non-wins, {wrong} wrong verdicts")
+    before = wrong
+    for i in range(40):
+        n = 5 + i % 3; start, lines, hole, other = small(n, 7 + i % 2, True)
+        for but in (hole, None, other):
+            write(path, n, start, lines, but=but); v = verdicts(path)
+            if v != (but == hole, but == hole): wrong += 1; print("one reply left:", n, start, "except", but, "C++, Python say", v)
+    print(f"one reply left: 40 positions, {wrong - before} wrong verdicts")
 
     data = open(good, "rb").read(); at = data.index(b"\ndata\n") + 6; head = dict(l.split(" ", 1) for l in data[:at].decode().split("\n") if " " in l)
     n = int(head["size"]); b = (n * n + 7) // 8; R = 2 * b + 1; body = data[at:]; L = {(body[i:i + b], body[i + b:i + 2 * b]): body[i + 2 * b] for i in range(0, len(body), R)}

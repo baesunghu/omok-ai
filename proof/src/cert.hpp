@@ -2,7 +2,8 @@
 //
 // A certificate maps positions (attacker to move) to one attacker move. Positions already won by continuous fours are
 // not listed. File layout:
-//   text header:  gomoku-certificate 1 / size N / attacker black|white / start <moves> / lines <count> / data
+//   text header:  gomoku-certificate 1 / size N / attacker black|white / start <moves> / [except <move>] / lines <count> / data
+//                 (except: a reply of the defender to the start position that the certificate says nothing about)
 //   per line:     attacker bitset, defender bitset (bit i of byte i/8 = cell i = row * N + column), move (1 byte)
 // Each position is stored once, as the smallest byte string among its 8 symmetric images.
 #pragma once
@@ -73,12 +74,12 @@ struct Certificate {
         std::ifstream in(file, std::ios::binary);
         return read(in, attacker, start);
     }
-    void write(const std::string& file, const std::string& attacker, const std::string& start) const {
+    void write(const std::string& file, const std::string& attacker, const std::string& start, const std::string& except = "") const {
         std::vector<const std::pair<const std::string, Entry>*> v;
         for (auto& x : lines) v.push_back(&x);
         std::sort(v.begin(), v.end(), [](auto* a, auto* b) { return a->first < b->first; });
         std::ofstream o(file, std::ios::binary);
-        o << "gomoku-certificate 1\nsize " << N << "\nattacker " << attacker << "\nstart " << start << "\nlines " << v.size() << "\ndata\n";
+        o << "gomoku-certificate 1\nsize " << N << "\nattacker " << attacker << "\nstart " << start << (except.empty() ? "" : "\nexcept " + except) << "\nlines " << v.size() << "\ndata\n";
         for (auto* x : v) { o.write(x->first.data(), (std::streamsize)x->first.size()); o.write((const char*)&x->second.move, 1); }
     }
 #endif

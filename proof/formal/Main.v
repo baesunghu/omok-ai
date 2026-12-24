@@ -1,8 +1,8 @@
 (* The results. What the words mean is written in Game.v: the rules, black_wins, winning_strategy.
    Cells are (row, column) from 0 to 10. The centre is (5, 5) = f6. *)
 From Coq Require Import ZArith List Bool Lia.
-Require Import Game Symmetry.
-Require Won_a1 Won_b1 Won_b2 Won_c1 Won_c2 Won_c3 Won_d1 Won_d2 Won_d3 Won_d4 Won_e1 Won_e2 Won_e3 Won_e4 Won_f1 Won_f2 Won_f3 Won_f4.
+Require Import Game Symmetry Except.
+Require Won_a1 Won_b1 Won_b2 Won_c1 Won_c2 Won_c3 Won_d1 Won_d2 Won_d3 Won_d4 Won_e1 Won_e2 Won_e3 Won_e4 Won_f1 Won_f2 Won_f3 Won_f4 Won_e5_g5_e7 Won_f7_g5_e7.
 Import ListNotations.
 Open Scope Z_scope.
 
@@ -85,5 +85,35 @@ Proof.
   - exact A.
 Qed.
 
+(* The board after the moves in l, Black first. *)
+Fixpoint go_on (x : color) (b : board) (l : list cell) : board :=
+  match l with
+  | [] => b
+  | c :: l => go_on (match x with Black => White | White => Black end) (place b c x) l
+  end.
+Definition after (l : list cell) : board := go_on Black empty_board l.
+
+(* THEOREM 3. White's first stone is e5 = (4, 4) or f7 = (6, 5) (the same as f5, seen in a mirror), and Black plays
+   g5 = (4, 6). Then White has one move that may hold, e7 = (6, 4): after every other reply Black can force a win. *)
+Theorem white_has_to_play_e7 w r :
+  w = (4, 4) \/ w = (6, 5) ->
+  legal (after [(5, 5); w; (4, 6)]) r -> r <> (6, 4) ->
+  black_wins (after [(5, 5); w; (4, 6); r]).
+Proof. intros [-> | ->]; [exact (Won_e5_g5_e7.others_lose r) | exact (Won_f7_g5_e7.others_lose r)]. Qed.
+
+(* THEOREM 4. So the question is down to two positions with four stones: if Black wins both, he wins the game from the
+   empty board. (If he does not, another second move of his might still win: this is no equivalence.) *)
+Theorem two_positions_are_left :
+  black_wins (after [(5, 5); (4, 4); (4, 6); (6, 4)]) ->
+  black_wins (after [(5, 5); (6, 5); (4, 6); (6, 4)]) ->
+  black_wins empty_board.
+Proof.
+  intros E F. apply two_replies_are_left.
+  - apply (images_win (6, 5) (Won_f7_g5_e7.enough F)). cbn. tauto.
+  - exact (Won_e5_g5_e7.enough E).
+Qed.
+
 Print Assumptions black_wins_unless_white_touches.
 Print Assumptions two_replies_are_left.
+Print Assumptions white_has_to_play_e7.
+Print Assumptions two_positions_are_left.

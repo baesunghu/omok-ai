@@ -20,7 +20,12 @@ Every line below: Coq accepted build/Won_<reply>.v, i.e. the theorem that Black 
 1.f6 d3: accepted, 186s of processor time, 451 MB
 1.f6 f4: accepted, 270s of processor time, 466 MB
 
-Main.v: accepted. Print Assumptions for both theorems lists only the primitive integers and arrays of the Coq library:
+Second moves next to the first stone (1.f6 e5, and 1.f6 f7, which is f5 in a mirror). Black plays 2.g5, and the theorem in
+build/Won_<...>.v says that Black wins after every reply except e7:
+1.f6 e5 2.g5: accepted, 416s, 475 MB
+1.f6 f7 2.g5: accepted, 529s of processor time, 476 MB
+
+Main.v: accepted. Print Assumptions for all four theorems lists only the primitive integers and arrays of the Coq library:
   PArray.array PArray.default PArray.default_set PArray.get PArray.get_make PArray.get_out_of_bounds 
   PArray.get_set_other PArray.get_set_same PArray.length PArray.length_set PArray.make PArray.set PrimInt63.add 
   PrimInt63.eqb PrimInt63.int PrimInt63.land PrimInt63.leb PrimInt63.lor PrimInt63.lsl PrimInt63.lsr 
@@ -34,7 +39,8 @@ SHA-256 of the files that were checked:
 3dc6ba78f874e8142ba1be74deaf2fc83b84e0548a85294be2f0d749113e95f1  Symmetry.v
 9a017595f140aaf417c95c2c9a2796a5609b9bc628016bd192ba95212a7914eb  Checker.v
 968e2a8aa178c4b489c728430013c55b157d020a840c711b3f45f0ed3e2ff762  Start.v
-c00184811a2b30c3f66b4d0b94c7b79c8eaff9a4b75d4520d3ad2d069df8d24f  Main.v
+945220e36e72ff5e9f5dd397172c727196a3702598c5f76dec45dfc0a1758cec  Except.v
+55fd867219235b827ddf49377a0659aa6997dfc4d992602b08c03701cb09a201  Main.v
 ee12875070f151eae40abe02a190d9d29fdeeb79dd71b157b51da83c345feb9e  moves/a1.xz
 a86359de67ea84c2c905a9bed9fae1c8841fccb6194d1d0644346b35653600d7  moves/b1.xz
 f68fc6e7037b1483c860b3e7edf9edd6d88922253fb99f553fdc620488282ae3  moves/b2.xz
@@ -53,3 +59,5 @@ af1cd553fa9e6ff0b93cdaa0676fddded16f2ee1019589ac4512a3b78aa80da3  moves/e4.xz
 8d67ecc533520a1bdf00299776f6eb7b6ec911c8841fe0d967262e8218ba8bcb  moves/f2.xz
 945b15849eccc72b48cb2039468ad3d9edec1ddad84b441dba50b315b3fbd669  moves/f3.xz
 c94751fe2dd461a53512b3a7363e77504d52caf3e688ceeaa5b44643a1f634ab  moves/f4.xz
+c64dab315fd69b1520e1ffe5ee726328e54f32107abcdf893e49562d2ead0923  moves/e5-g5-e7.xz
+a2196bd80c6b5b791c444f29b4093db42ffd5446be26480d29de65de0955a795  moves/f7-g5-e7.xz
