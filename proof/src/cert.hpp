@@ -2,8 +2,8 @@
 //
 // A certificate maps positions (attacker to move) to one attacker move. Positions already won by continuous fours are
 // not listed. File layout:
-//   text header:  gomoku-certificate 1 / size N / attacker black|white / start <moves> / [except <move>] / lines <count> / data
-//                 (except: a reply of the defender to the start position that the certificate says nothing about)
+//   text header:  gomoku-certificate 1 / size N / attacker black|white / start <moves> / [except <moves>] / lines <count> / data
+//                 (except: replies of the defender to the start position that the certificate says nothing about)
 //   per line:     attacker bitset, defender bitset (bit i of byte i/8 = cell i = row * N + column), move (1 byte)
 // Each position is stored once, as the smallest byte string among its 8 symmetric images.
 #pragma once

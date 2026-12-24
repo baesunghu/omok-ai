@@ -1,5 +1,5 @@
-(* Turning or mirroring the board does not change who wins, and Black's first stone in the centre stays where it is.
-   So it is enough to look at one of up to eight equivalent white replies. *)
+(* Turning or mirroring the board does not change who wins. If Black's first stone stays where it is, it is enough to look
+   at one of several equivalent white replies: up to eight for the centre, up to two for the other cells of the middle column. *)
 From Coq Require Import ZArith List Bool Lia.
 Require Import Game.
 Import ListNotations.
@@ -82,30 +82,29 @@ Proof.
       unfold along, swap. cbn [fst snd]. f_equal; lia.
 Qed.
 
-(* ---------- the position after Black's first move in the centre and White's reply ---------- *)
-Definition centre : cell := (5, 5).
-Definition opening (r : cell) : board := place (place empty_board centre Black) r White.
-
-Lemma opening_mirror r : black_wins (opening r) -> black_wins (opening (mirror r)).
+(* ---------- the position after Black's first move and White's reply ---------- *)
+(* A first stone in the middle column stays where it is when the board is mirrored. *)
+Lemma after_mirror x r : black_wins (after [(x, 5); r]) -> black_wins (after [(x, 5); mirror r]).
 Proof.
-  intros H. apply mirror_wins in H. apply (black_wins_ext _ H). intros [a b]. unfold turned, opening, place, centre, mirror, same, empty_board.
-  destruct r as [x y]. cbn [fst snd].
-  destruct (x =? a) eqn:E1, (y =? 10 - b) eqn:E2, (10 - y =? b) eqn:E3, (5 =? a) eqn:E4, (5 =? 10 - b) eqn:E5, (5 =? b) eqn:E6; cbn; auto; lia.
+  intros H. apply mirror_wins in H. apply (black_wins_ext _ H). intros [a b]. unfold turned, after, go_on, place, mirror, same, empty_board.
+  destruct r as [y z]. cbn [fst snd].
+  destruct (y =? a) eqn:E1, (z =? 10 - b) eqn:E2, (10 - z =? b) eqn:E3, (x =? a) eqn:E4, (5 =? 10 - b) eqn:E5, (5 =? b) eqn:E6; cbn; auto; lia.
 Qed.
-Lemma opening_swap r : black_wins (opening r) -> black_wins (opening (swap r)).
+(* The centre also stays where it is when rows and columns are swapped. *)
+Lemma after_swap r : black_wins (after [(5, 5); r]) -> black_wins (after [(5, 5); swap r]).
 Proof.
-  intros H. apply swap_wins in H. apply (black_wins_ext _ H). intros [a b]. unfold turned, opening, place, centre, swap, same, empty_board.
-  destruct r as [x y]. cbn [fst snd].
-  destruct (x =? b), (y =? a), (5 =? b), (5 =? a); cbn; auto.
+  intros H. apply swap_wins in H. apply (black_wins_ext _ H). intros [a b]. unfold turned, after, go_on, place, swap, same, empty_board.
+  destruct r as [y z]. cbn [fst snd].
+  destruct (y =? b), (z =? a), (5 =? b), (5 =? a); cbn; auto.
 Qed.
 
 (* all cells that can be reached from r by mirroring and swapping *)
 Definition images (r : cell) : list cell :=
   let m := mirror in let s := swap in
   [r; m r; s r; m (s r); s (m r); s (m (s r)); m (s (m r)); m (s (m (s r)))].
-Lemma images_win r : black_wins (opening r) -> forall q, In q (images r) -> black_wins (opening q).
+Lemma images_win r : black_wins (after [(5, 5); r]) -> forall q, In q (images r) -> black_wins (after [(5, 5); q]).
 Proof.
   intros H q Q. unfold images in Q. cbn [In] in Q.
   destruct Q as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]];
-    repeat first [apply opening_mirror | apply opening_swap]; exact H.
+    repeat first [apply after_mirror | apply after_swap]; exact H.
 Qed.

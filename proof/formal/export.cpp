@@ -1,11 +1,14 @@
-// Turns a certificate into the list of Black's moves that the formally verified checker (Checker.v) reads.
+// Turns a certificate into the list of the attacker's moves that the formally verified checker (Checker.v) reads.
 //
-//   export <file.cert> <out.moves>
+//   export <file.cert> <out.moves> [moves...]
+//
+// The moves name a position inside the certificate; without them it is the position that the certificate is about.
 //
 // The checker walks through the game in a fixed order: White's replies cell by cell, replies that lose to continuous
 // fours and positions it has already seen are skipped, for every other position it needs one move of Black. This
 // program walks in exactly the same order and writes these moves, one byte each. Nothing here has to be trusted:
-// with a wrong move in the list the checker refuses.
+// with a wrong move in the list the checker refuses. If White is the attacker, the colours are exchanged: the checker
+// calls the attacker Black. If the defender is to move, <out>.left_out gets the replies that the certificate leaves out.
 #define main check_main
 #include "../src/check.cpp"
 #undef main
@@ -107,12 +110,12 @@ struct Exporter {
         return -1;
     }
     bool stop(const char* why) { std::printf("cannot export: %s\n", why); return false; }
-    // White to move in (b, d), which is on the board: every reply except `skip`, cell by cell; four: the only reply to a four
-    bool answers(u64 b0, u64 b1, u64 d0, u64 d1, int four, std::vector<int> extra, int skip = -1) {
+    // White to move in (b, d), which is on the board: every reply but those in `skip`, cell by cell; four: the only reply to a four
+    bool answers(u64 b0, u64 b1, u64 d0, u64 d1, int four, std::vector<int> extra, const std::vector<int>& skip = {}) {
         List l; for (auto& w : wins) { int x, h; if (!blocked(w, d0, d1) && two(w.w0 & ~b0, w.w1 & ~b1, x, h)) l.push_back(w); }
         bool some = false; std::vector<Line> lines;
         for (int c = 0; c < NC; c++) {
-            if (b.at[(size_t)c] >= 0 || (four != 255 && c != four) || c == skip) continue;
+            if (b.at[(size_t)c] >= 0 || (four != 255 && c != four) || std::find(skip.begin(), skip.end(), c) != skip.end()) continue;
             some = true;
             const u64 e0 = d0 | mask0(c), e1 = d1 | mask1(c);
             if (won.count(key(b0, b1, e0, e1))) continue;
@@ -162,15 +165,16 @@ struct Exporter {
 };
 
 int main(int argc, char** argv) {
-    if (argc != 3) { std::printf("export <file.cert> <out.moves>\n"); return 2; }
+    if (argc < 3) { std::printf("export <file.cert> <out.moves> [moves...]\n"); return 2; }
     std::ifstream in(argv[1], std::ios::binary);
-    std::string line, start, except; int size = 0; size_t count = 0;
+    std::string line, start, except, attacker; int size = 0; size_t count = 0;
     std::getline(in, line);
     while (std::getline(in, line) && line != "data") {
         std::istringstream s(line); std::string k; s >> k;
-        if (k == "size") s >> size; else if (k == "start") std::getline(s, start); else if (k == "except") s >> except; else if (k == "lines") s >> count;
+        if (k == "size") s >> size; else if (k == "start") std::getline(s, start); else if (k == "except") std::getline(s >> std::ws, except); else if (k == "attacker") s >> attacker; else if (k == "lines") s >> count;
     }
     if (size != 11) { std::printf("the formal checker is written for 11x11\n"); return 2; }
+    if (argc > 3) { start = except = ""; for (int i = 3; i < argc; i++) start += std::string(i > 3 ? " " : "") + argv[i]; }
     geometry(size);
     for (size_t i = 0; i < count; i++) { std::string p((size_t)(2 * BYTES), 0); uint8_t m; in.read(p.data(), 2 * BYTES); in.read((char*)&m, 1); table[p] = m; }
     Rng rng{0x2545F4914F6CDD1Dull};
@@ -181,10 +185,13 @@ int main(int argc, char** argv) {
         wins.push_back(w); for (int c : cells) through[(size_t)c].push_back(w);
     }
     Exporter e; std::istringstream s(start); std::string mv; u64 a[2]{}, d[2]{};
-    auto number = [](const std::string& m) { return m.empty() ? -1 : (std::atoi(m.c_str() + 1) - 1) * N + m[0] - 'a'; };
-    int n = 0;
-    for (; s >> mv; n++) { const int c = number(mv); e.b.put(c, n & 1); (n & 1 ? d : a)[0] |= mask0(c); (n & 1 ? d : a)[1] |= mask1(c); }
-    if (!(n & 1 ? e.answers(a[0], a[1], d[0], d[1], 255, {}, number(except)) : e.visit(a[0], a[1], d[0], d[1], 255, {}))) return 1;
+    auto number = [](const std::string& m) { return (std::atoi(m.c_str() + 1) - 1) * N + m[0] - 'a'; };
+    const int white = attacker == "white"; int n = 0; std::vector<int> skip;
+    for (; s >> mv; n++) { const int c = number(mv), side = (n & 1) ^ white; e.b.put(c, side); (side ? d : a)[0] |= mask0(c); (side ? d : a)[1] |= mask1(c); }
+    for (std::istringstream x(except); x >> mv; ) skip.push_back(number(mv));
+    const bool defToMove = (n & 1) ^ white;
+    if (!(defToMove ? e.answers(a[0], a[1], d[0], d[1], 255, {}, skip) : e.visit(a[0], a[1], d[0], d[1], 255, {}))) return 1;
     std::ofstream(argv[2], std::ios::binary).write((const char*)e.moves.data(), (std::streamsize)e.moves.size());
-    std::printf("%s%s: %zu lines -> %zu moves\n", start.c_str(), except.empty() ? "" : (" (without the reply " + except + ")").c_str(), count, e.moves.size());
+    if (defToMove) { std::string f = argv[2]; std::ofstream(f.substr(0, f.rfind('.')) + ".left_out") << except << "\n"; }
+    std::printf("%s%s: %zu lines -> %zu moves\n", start.c_str(), except.empty() ? "" : (" (without the replies " + except + ")").c_str(), count, e.moves.size());
 }

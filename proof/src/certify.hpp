@@ -53,12 +53,12 @@ struct Certifier {
         p.put(m, ATT);
         return defender(p);
     }
-    bool defender(Pos p, int except = NONE) {        // except: a reply that nothing is claimed about
+    bool defender(Pos p, const Cells& except = {}) { // except: replies that nothing is claimed about
         Cells need = fives<ATT>(p);
         if (need.count() > 1) return true;
         if (!need.any() && !byThreats(p, 1000000, 1, &need)) need = p.empties();
         bool ok = true;
-        need.each([&](int c) { if (ok && c != except) { p.put(c, DEF); ok = attacker(p); p.del(c, DEF); } });
+        need.each([&](int c) { if (ok && !except.has(c)) { p.put(c, DEF); ok = attacker(p); p.del(c, DEF); } });
         return ok;
     }
 };

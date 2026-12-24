@@ -5,7 +5,9 @@
 1. On 5x5 to 7x7 boards with few empty cells, certificates are written from an exhaustive game search (independent of
    the prover). True wins must be accepted. For positions that are NOT won, the best imitation of a certificate, a line
    for every position with some legal move, must be rejected; this includes boards that fill up without a five.
-2. The same for positions where the defender has exactly one reply that does not lose: the certificate has to name it.
+2. The same for positions where the defender has one to three replies that do not lose: the certificate has to name all
+   of them. Also with a certificate that only says how to go on after a pass: it may leave out a reply only as the first
+   one, not later in the game.
 3. In a good certificate one line is deleted or one move changed; the result must be rejected.
 """
 import os, random, subprocess, sys, tempfile
@@ -22,7 +24,7 @@ def write(path, n, start, lines, attacker="black", but=None):
 def verdicts(path):
     return subprocess.run([binary, path, "1"], capture_output=True).returncode == 0, subprocess.run([sys.executable, py, path, "--jobs", "1"], capture_output=True).returncode == 0
 
-def small(n, empties, hole=False):                         # hole: the defender is to move and has one reply that does not lose
+def small(n, empties, hole=False):                         # hole: the defender is to move and has one to three replies that do not lose
     nc, b = n * n, (n * n + 7) // 8
     W = [sum(1 << (r + k * dr) * n + c + k * dc for k in range(5)) for r in range(n) for c in range(n) for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1))
          if 0 <= r + 4 * dr < n and 0 <= c + 4 * dc < n]
@@ -48,7 +50,7 @@ def small(n, empties, hole=False):                         # hole: the defender 
         if five(a) or five(d): continue
         free = [c for c in range(nc) if not (a | d) >> c & 1]
         good = [c for c in free if not five(d | 1 << c) and win(a, d | 1 << c, True)] if hole else []       # replies that lose
-        if not hole or len(good) == len(free) - 1: break
+        if not hole or good and 0 < len(free) - len(good) < 4: break
     lines = {}
     def build(a, d, honest):
         key, s = canon(a, d)
@@ -63,7 +65,9 @@ def small(n, empties, hole=False):                         # hole: the defender 
     name = lambda c: "abcdefghijklmno"[c % n] + str(c // n + 1); start = " ".join(map(name, order))
     if hole:
         for c in good: build(a, d | 1 << c, True)
-        return start, lines, name(next(c for c in free if c not in good)), name(good[0])
+        whole = lines; lines = {}                      # the other way to cover a reply: play on as if the defender had passed
+        if win(a, d, True): build(a, d, True)
+        return start, whole, lines, [name(c) for c in free if c not in good], name(good[0])
     truth = win(a, d, True)
     build(a, d, truth)
     return truth, start, lines
@@ -76,13 +80,15 @@ with tempfile.TemporaryDirectory() as tmp:
         write(path, n, start, lines); v = verdicts(path); count[truth] += 1
         if v != (truth, truth): wrong += 1; print("small board:", n, start, "truth", truth, "C++, Python say", v)
     print(f"small boards: {count[True]} wins and {count[False]} non-wins, {wrong} wrong verdicts")
-    before = wrong
+    before = wrong; used = 0
     for i in range(40):
-        n = 5 + i % 3; start, lines, hole, other = small(n, 7 + i % 2, True)
-        for but in (hole, None, other):
-            write(path, n, start, lines, but=but); v = verdicts(path)
-            if v != (but == hole, but == hole): wrong += 1; print("one reply left:", n, start, "except", but, "C++, Python say", v)
-    print(f"one reply left: 40 positions, {wrong - before} wrong verdicts")
+        n = 5 + i % 3; start, lines, passing, hold, other = small(n, 7 + i % 2, True)
+        for but, true in ((hold, True), ([], False), (hold[1:] + [other], False), (hold + [other], True)):
+            write(path, n, start, lines, but=" ".join(but)); v = verdicts(path)
+            if v != (true, true): wrong += 1; print("replies left:", n, start, "except", *but, "C++, Python say", v)
+            write(path, n, start, passing, but=" ".join(but)); v = verdicts(path); used += v[0]      # may be too weak a proof, but never for a false claim
+            if v[0] != v[1] or v[0] and not true: wrong += 1; print("replies left, passing:", n, start, "except", *but, "C++, Python say", v)
+    print(f"replies left out: 40 positions, {wrong - before} wrong verdicts ({used} of the proofs by passing accepted)")
 
     data = open(good, "rb").read(); at = data.index(b"\ndata\n") + 6; head = dict(l.split(" ", 1) for l in data[:at].decode().split("\n") if " " in l)
     n = int(head["size"]); b = (n * n + 7) // 8; R = 2 * b + 1; body = data[at:]; L = {(body[i:i + b], body[i + b:i + 2 * b]): body[i + 2 * b] for i in range(0, len(body), R)}

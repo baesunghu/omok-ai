@@ -4,7 +4,8 @@
 //         [--enough 12] f6 e5 h7 : d5 f5 g5 ...         or   f6 e5 h7 : all
 //
 // The moves before the colon are the stones on the board (black first), each move after it is tried on its own. Black,
-// the attacker, has to win. "all" stands for white's replies that matter: if black wins by threats after a pass, only
+// the attacker, has to win. "pass" is a move without a stone: with it White can be the attacker as well, for example after
+// 1.f6 e5 2.g5 e7 3.a1 as e5 f6 e7 g5 pass : a1. "all" stands for white's replies that matter: if black wins by threats after a pass, only
 // the zone of that proof does (see quiet.hpp), and of symmetric replies one is enough. The replies that look hardest
 // come first, and the rest is left alone once --enough of them have resisted.
 // Prints one line per move: "d5 won 0.12", "d5 open 1.00 pn dn" or "d5 skipped", and "done" at the end. The book gets
@@ -27,13 +28,14 @@ int main(int argc, char** argv) {
         else if (a == "--known") { std::string f = value(); if (!known.read(f)) { std::printf("cannot read %s\n", f.c_str()); return 2; } }
         else if (a == ":") after = true;
         else if (after && a == "all") all = true;
+        else if (!after && a == "pass") moves.push_back(-1);
         else { int c = parseCell(a); if (c < 0) { std::printf("not a move: %s\n", a.c_str()); return 2; } (after ? tries : moves).push_back(c); }
     }
     Net net; Guide guide;
     if (!net.load(netFile)) { std::printf("cannot read %s\n", netFile.c_str()); return 2; }
     if (!guideFile.empty() && !guide.load(guideFile)) { std::printf("cannot read %s\n", guideFile.c_str()); return 2; }
     Pos p;
-    for (size_t i = 0; i < moves.size(); i++) { if (!p.empty(moves[i])) { std::printf("cell used twice\n"); return 2; } p.put(moves[i], (int)(i & 1)); }
+    for (size_t i = 0; i < moves.size(); i++) if (moves[i] >= 0) { if (!p.empty(moves[i])) { std::printf("cell used twice\n"); return 2; } p.put(moves[i], (int)(i & 1)); }
     if (all) {
         if (!(moves.size() & 1)) { std::printf("\"all\" needs white to move\n"); return 2; }
         Quiet s(&net); if (guide.ready()) s.guide = &guide;
@@ -62,7 +64,7 @@ int main(int argc, char** argv) {
         for (auto& l : got.lines) if (known.lines.insert(l).second) fresh.lines.insert(l);
     }
     if (!bookFile.empty()) {
-        std::string start; for (int c : moves) start += (start.empty() ? "" : " ") + cellName(c);
+        std::string start; for (int c : moves) start += (start.empty() ? "" : " ") + (c < 0 ? "pass" : cellName(c));
         fresh.write(bookFile, "black", start);
     }
     std::printf("done\n");

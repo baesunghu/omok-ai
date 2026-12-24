@@ -12,8 +12,8 @@
 //       board, again against every defender reply.
 // Case (2) always refers to a position with more stones, so if all lines are correct, all positions are won.
 // Finally the claimed starting position must itself be a line (attacker to move) or every reply in it must satisfy
-// (1), (2) or (3) (defender to move). A certificate can leave out one reply to the starting position ("except" in its
-// header); then the claim says so.
+// (1), (2) or (3) (defender to move). A certificate can leave out some replies to the starting position ("except" in
+// its header); then the claim says so.
 //
 // Data structure (different from the prover on purpose): every 5-cell window keeps a counter
 // attacker stones + 6 * defender stones, so 4 means "attacker completes a five here", 24 the same for the defender.
@@ -134,7 +134,6 @@ struct Board {
     // ---------- the check ----------
     std::unordered_set<Key, KeyHash> done;                   // (position, extra stones) already verified in this line
     std::string why;
-    int skip = -1;                                           // only for the claim: the reply that it leaves out
     bool fail(const char* what, int c) { if (why.empty()) { why = what; why += " at "; why += (char)('a' + c % N); why += std::to_string(c / N + 1); } return false; }
 
     // Attacker to move, following the certificate's strategy for the position without `extra`.
@@ -150,13 +149,13 @@ struct Board {
         if (ok) done.insert(key);
         return ok;
     }
-    // Defender to move: every legal reply must lose.
-    bool replies(std::vector<int>& extra) {
+    // Defender to move: every legal reply must lose. leftOut: only for the first move of the claim, never further down.
+    bool replies(std::vector<int>& extra, const std::vector<int>& leftOut = {}) {
         int five = -1; bool two = false;                     // cells where the attacker completes a five next
         windowsWith(4, [&](size_t w) { int c = hole(w); if (five >= 0 && five != c) two = true; five = c; return !two; });
         if (std::find(at.begin(), at.end(), -1) == at.end()) return fail("the board is full: a draw", 0);
         for (int c = 0; c < NC; c++) {
-            if (at[(size_t)c] >= 0 || c == skip) continue;
+            if (at[(size_t)c] >= 0 || std::find(leftOut.begin(), leftOut.end(), c) != leftOut.end()) continue;
             put(c, 1);
             bool ok;
             if (madeFive(c, 1)) ok = fail("defender completes five", c);
@@ -190,7 +189,7 @@ int main(int argc, char** argv) {
         if (k == "size") s >> size;
         else if (k == "attacker") s >> attacker;
         else if (k == "start") std::getline(s, start);
-        else if (k == "except") s >> except;
+        else if (k == "except") std::getline(s >> std::ws, except);
         else if (k == "lines") s >> count;
     }
     if (size < 5 || size > 15 || (attacker != "black" && attacker != "white")) { std::printf("bad header\n"); return 2; }
@@ -245,9 +244,10 @@ int main(int argc, char** argv) {
         b.put(c, side);
     }
     bool attackerToMove = (n & 1) == att;
-    std::vector<int> none;
-    if (!except.empty()) { b.skip = (std::atoi(except.c_str() + 1) - 1) * N + (except[0] - 'a'); ok = ok && !attackerToMove; }
-    if (ok) ok = attackerToMove ? b.fours() || b.lookup(none) >= 0 : b.replies(none);
+    std::vector<int> none, leftOut;
+    std::istringstream e(except);
+    while (e >> mv) { leftOut.push_back((std::atoi(mv.c_str() + 1) - 1) * N + (mv[0] - 'a')); ok = ok && !attackerToMove; }
+    if (ok) ok = attackerToMove ? b.fours() || b.lookup(none) >= 0 : b.replies(none, leftOut);
     bool all = ok && bad == 0;
     std::printf("%s: %zu lines, %zu wrong; start position %s; %.1fs, %ld fours nodes\n", all ? "VERIFIED" : "REJECTED", count, bad.load(), ok ? "covered" : "NOT covered", seconds(), nodes.load());
     if (all) std::printf("claim: %dx%d freestyle,%s%s, %s to move: %s wins%s\n", N, N, start.empty() ? " empty board" : "", start.c_str(), (n & 1) ? "white" : "black", attacker.c_str(),

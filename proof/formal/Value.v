@@ -45,6 +45,27 @@ Proof. intros [c L _ | c L _ _ _]; now exists c. Qed.
 Lemma five_more b b' x y : (forall c, b c = Some x -> b' c = Some y) -> five b x -> five b' y.
 Proof. intros E (c & d & I & H). exists c, d. split; auto. intros k K. destruct (H k K). auto. Qed.
 
+(* The colours exchanged: if Black, to move, can force a win on b, White, to move, can force one on the same board with
+   black stones for white ones and white stones for black ones. *)
+Lemma exchanged b : black_wins b -> forall b', (forall c, b' c = option_map other (b c)) -> can_win White b'.
+Proof.
+  assert (P : forall b b' c x, (forall d, b' d = option_map other (b d)) -> forall d, place b' c (other x) d = option_map other (place b c x d)).
+  { intros b0 b' c x E d. unfold place. now destruct (same c d). }
+  assert (L : forall b b' c, (forall d, b' d = option_map other (b d)) -> (legal b' c <-> legal b c)).
+  { intros b0 b' c E. unfold legal. rewrite E. destruct (b0 c) as [[] |]; cbn; intuition discriminate. }
+  assert (F : forall b b' x, (forall d, b' d = option_map other (b d)) -> five b' (other x) -> five b x).
+  { intros b0 b' x E. apply five_more. intros d H. rewrite E in H. destruct (b0 d) as [[] |], x; cbn in H; congruence. }
+  assert (F' : forall b b' x, (forall d, b' d = option_map other (b d)) -> five b x -> five b' (other x)).
+  { intros b0 b' x E. apply five_more. intros d H. now rewrite E, H. }
+  induction 1 as [b c Lc W | b c Lc [r0 R0] N _ IH]; intros b' E; pose proof (P b b' c Black E) as E1; cbn [other] in E1.
+  - apply win_now with c; [now apply (L b b' c E) | exact (F' _ _ Black E1 W)].
+  - apply win_later with c; cbn [other].
+    + now apply (L b b' c E).
+    + exists r0. now apply (L _ _ r0 E1).
+    + intros r Lr W. apply (L _ _ r E1) in Lr. apply (N r Lr). exact (F _ _ White (P _ _ r White E1) W).
+    + intros r Lr. apply (L _ _ r E1) in Lr. apply (IH r Lr). exact (P _ _ r White E1).
+Qed.
+
 (* looking through a list *)
 Lemma search {A} (P Q : A -> Prop) (D : forall a, {P a} + {Q a}) (l : list A) :
   {a | In a l /\ P a} + {forall a, In a l -> Q a}.

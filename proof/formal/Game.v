@@ -28,6 +28,14 @@ Definition five (b : board) (x : color) : Prop :=
 
 Definition legal (b : board) (c : cell) : Prop := on_board c /\ b c = None.
 
+(* the board after the moves in l, Black first *)
+Fixpoint go_on (x : color) (b : board) (l : list cell) : board :=
+  match l with
+  | [] => b
+  | c :: l => go_on (match x with Black => White | White => Black end) (place b c x) l
+  end.
+Definition after (l : list cell) : board := go_on Black empty_board l.
+
 (* Black, to move on board b, can force a win: there is a legal move c after which either Black has five in a row, or
    White has at least one legal reply (a full board would be a draw), no reply gives White five in a row, and after
    every reply Black, to move again, can force a win. "Inductive" makes sure that the win comes after finitely many moves. *)

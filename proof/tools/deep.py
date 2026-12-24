@@ -11,6 +11,9 @@ for an "all" node the sum of its open replies. The program always goes on with t
 there with the hardest reply (one of the workers takes the easiest, to collect what is almost done). Work already done counts as a lower bound of the work ahead, so a line that keeps
 resisting becomes less attractive than its alternatives.
 
+The attacker can be White as well: then his stones are the ones of "Black", and a pass makes the numbers fit. The question
+whether White wins after 1.f6 e5 2.g5 e7 3.a1 is written as e5 f6 e7 g5 pass a1.
+
 This is job-level proof-number search (Wu et al., "Job-Level Proof-Number Search for Connect6", 2010) with the prover
 and the engine as the jobs. The engine is only a compass: every win comes from the prover, all of them are collected in
 <state>.book, and at the end prove --known <state>.book --cert ... and check decide.
@@ -29,6 +32,7 @@ ap.add_argument("--engine-time", type=float, default=0.1, help="factor for the t
 ap.add_argument("--white", type=float, default=1.5); ap.add_argument("--replies", type=int, default=5, help="replies of White that the engine names")
 ap.add_argument("--quick", type=float, default=0.15, help="seconds of the prover for each reply"); ap.add_argument("--enough", type=int, default=12, help="leave a move of Black alone once so many replies have resisted")
 ap.add_argument("--long", type=float, default=1, help="seconds for a position that is looked at closely")
+ap.add_argument("--compass", default="", help="state file of compass.py: near the start it knows better than a short look which moves of Black are good")
 a = ap.parse_args()
 board = Board(a.size)
 N, B, SYM, SYM_INV, cell, name, key = board.N, board.B, board.SYM, board.INV, board.cell, board.name, board.key
@@ -117,6 +121,24 @@ def open_up(w, replies, full):                    # the replies to work on; full
     if w.left == 0 and full and not w.parent.won: keep(w); win(w.parent)
     refresh(w)
 
+hints = {}                                        # what the compass knows: position with Black to move -> {move: points}
+def read_compass(file):
+    tree = {key(d["m"])[0]: (d["m"], {int(c): v for c, v in d["k"].items()}, d["s"]) for d in json.load(open(file))}; worth = {}
+    for k, (m, moves, visits) in sorted(tree.items(), key=lambda x: -len(x[1][0])):
+        now = {c: -worth.get(key(m + [c])[0], -v) for c, v in moves.items()}; worth[k] = max(now.values())
+        if len(m) % 2 == 0 and visits > 1: s = SYM[key(m)[1]]; hints[k] = {s[c]: v for c, v in now.items()}
+def hint(x, n):
+    turn = SYM_INV[key(x.moves)[1]]
+    return sorted(((turn[c], v) for c, v in hints[x.key].items()), key=lambda m: -m[1])[:n]
+def follow_hints():                               # for positions that are in the tree already
+    for x in list(nodes.values()):
+        if x.key not in hints or x.won or not x.ways: continue
+        for c, v in hint(x, 4):
+            w = next((w for w in x.ways if w.moves[-1] == c), None)
+            if w: w.value = v
+            else: x.ways.append(All(x, c, v))
+        refresh(*x.ways)
+
 STEPS = [0, 20, 150, 1000, 8000]                  # after this much work below a position the engine looks again, longer
 ASK = [(1.5, 3), (10, 5), (60, 6), (400, 8), (1500, 8)]                   # seconds and number of moves for the engine
 def rest(w):                                      # the work until only a.last replies to this move are open
@@ -161,7 +183,7 @@ def look(x, eng, me):                             # examine a position with Blac
                 if not x.won: win(x)              # won by threats alone: such positions are not in the book
             return
     s, n = ASK[min(x.asked, len(ASK) - 1)]
-    says = timed("engine, black", eng.ask, x.moves, s * a.engine_time, n)
+    says = hint(x, n + 1) if x.key in hints and not x.asked else timed("engine, black", eng.ask, x.moves, s * a.engine_time, n)
     with lock:
         for c, v in says:
             old = [w for w in x.ways if w.moves[-1] == c]
@@ -200,14 +222,16 @@ def restore():
         turn = SYM.index([SYM_INV[key(x.moves)[1]][c] for c in SYM[key(d["m"])[1]]]) if x.moves != d["m"] else 0    # met before in another orientation
         for e in d["ways"]:
             w = All(x, SYM[turn][e["m"]], e["v"]); w.spent = e["spent"]; x.ways.append(w)
-            if e["open"] is not None: open_up(w, [node([SYM[turn][c] for c in m]) for m in e["open"]], e.get("full", True))
+            if e["open"] is not None: open_up(w, [node([c if c < 0 else SYM[turn][c] for c in m]) for m in e["open"]], e.get("full", True))
     refresh(*[w for x in nodes.values() for w in x.ways], *nodes.values())
 
 
 os.makedirs(os.path.dirname(a.state) or ".", exist_ok=True)
 for f in [f for p in a.known.split() for f in sorted(glob.glob(p))] + glob.glob(a.state + ".book"):
     for k, m in read_book(f).items(): pool.setdefault(k, m)
-new_base(); restore()
+new_base()
+if a.compass: read_compass(a.compass)
+restore(); follow_hints()
 start = [cell(m) for m in a.moves]
 root = node(start) if len(start) % 2 == 0 else None
 if not root:                                      # Black's last move is given: it hangs in the tree as one way of its parent

@@ -6,7 +6,7 @@ several moves at once. On boards smaller than 13x13 its network has to be unlock
 import os, re, subprocess, threading
 
 
-class Board:                                      # cells are numbered row by row, moves are written like f6
+class Board:                                      # cells are numbered row by row, moves are written like f6; a pass is -1
     def __init__(self, n):
         self.N, self.NC, self.B = n, n * n, (n * n + 7) // 8
         self.SYM = []                             # the 8 symmetries, in the order of the books
@@ -18,13 +18,14 @@ class Board:                                      # cells are numbered row by ro
                 m.append(q * n + r if k & 4 else r * n + q)
             self.SYM.append(m)
         self.INV = [[m.index(c) for c in range(n * n)] for m in self.SYM]
-    def cell(self, s): return (int(s[1:]) - 1) * self.N + ord(s[0]) - 97
-    def name(self, c): return chr(97 + c % self.N) + str(c // self.N + 1)
+    def cell(self, s): return -1 if s == "pass" else (int(s[1:]) - 1) * self.N + ord(s[0]) - 97
+    def name(self, c): return "pass" if c < 0 else chr(97 + c % self.N) + str(c // self.N + 1)
     def key(self, moves):                         # the position as the books write it, and the symmetry that leads there
         best = None
         for k, m in enumerate(self.SYM):
             w = [0, 0]
-            for i, c in enumerate(moves): w[i & 1] |= 1 << m[c]
+            for i, c in enumerate(moves):
+                if c >= 0: w[i & 1] |= 1 << m[c]
             s = w[0].to_bytes(self.B, "little") + w[1].to_bytes(self.B, "little")
             if best is None or s < best[0]: best = (s, k)
         return best
@@ -59,7 +60,8 @@ class Engine:
                 self.send("ABOUT")
                 while "name=" not in self.line(): pass
                 self.send(f"INFO timeout_turn {int(seconds * 1000)}"); self.send("YXBOARD")
-                for i, c in enumerate(moves): self.send(f"{c % n},{c // n},{1 if i % 2 == len(moves) % 2 else 2}")
+                for i, c in enumerate(moves):
+                    if c >= 0: self.send(f"{c % n},{c // n},{1 if i % 2 == len(moves) % 2 else 2}")
                 self.send("DONE"); self.send(f"YXNBEST {best}")
                 found = {}
                 while True:
