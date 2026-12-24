@@ -23,6 +23,7 @@ v3의 성과(대등점, 문제 통과, 정오)는 측정된 사실이다. 다만
 | [records/value_ablation_ep960.md](records/value_ablation_ep960.md) | 가치망 제거 실험 (메기의 출발점) | 10/12 | 기록 |
 | [records/snapthrough_evidence_ep900_d13.md](records/snapthrough_evidence_ep900_d13.md) | NAPS-900의 13수 해법 (3,7) | 10/11 ~ 10/12 | 기록 |
 | [PROOF_11x11.md](PROOF_11x11.md) | 11×11에서 흑은 반드시 이기는가: 증명한 것과 못 한 것, 방법, 검증, 재현 방법 | 12/24 | **현행** |
+| [PROOF_11x11.en.md](PROOF_11x11.en.md) | 같은 보고서의 짧은 영어판. 외국 연구자에게 보여 줄 때 쓴다 | 12/24 | **현행** |
 | [../proof/NEXT.md](../proof/NEXT.md) | 11×11 필승 증명 작업: 지금 상태와 다음 방향, 이어서 돌리는 법 | 12/24 | **현행** |
 | [code_history.md](code_history.md) | 코드 주석에서 옮긴 날짜별 기록 (파일·함수별) | 8월 ~ 11월 | 기록 |
 | [archive/15x15_migration_plan.md](archive/15x15_migration_plan.md) | 15×15 전환 준비 목록 | 10/13 | 보관 (계획) |
